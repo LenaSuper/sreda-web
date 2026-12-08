@@ -172,7 +172,12 @@ async function publish(env, request) {
       Authorization:'Bearer '+env.GITHUB_TOKEN, 'User-Agent':'SREDA Admin', Accept:'application/vnd.github+json',
       'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'
     }, body:value ? JSON.stringify(value) : undefined});
-    if (!response.ok) throw new Error('GitHub API ' + response.status);
+    if (!response.ok) {
+      const error = new Error('GitHub API ' + response.status);
+      error.githubStatus = response.status;
+      error.githubStep = method === 'PATCH' ? 'обновление главной ветки' : path.includes('trees') ? 'сохранение файлов' : path.includes('blobs') ? 'загрузка скриншота' : path.includes('commits') ? 'сохранение версии' : 'чтение главной ветки';
+      throw error;
+    }
     return response.json();
   };
   const branch = await gh('/git/ref/heads/main');
@@ -237,6 +242,14 @@ export default {
       }
       if (method === 'GET' && (path === '/' || assets.has(path))) return serve(path === '/' ? '/editor.html' : path);
       return fail(404,'Страница не найдена.');
-    } catch { return fail(500,'Не удалось выполнить запрос. Попробуйте ещё раз.'); }
+    } catch (error) {
+      if (error.githubStatus) {
+        const advice = error.githubStatus === 401 ? ' Проверьте значение и срок действия секрета GITHUB_TOKEN.' :
+          error.githubStatus === 403 || error.githubStatus === 404 ? ' Проверьте доступ ключа к LenaSuper/sreda-web и право Contents: Read and write.' :
+          error.githubStatus === 422 ? ' Проверьте, не изменилась ли главная ветка, и перезагрузите редактор.' : '';
+        return fail(502,'GitHub отклонил публикацию (' + error.githubStatus + ', ' + error.githubStep + ').' + advice);
+      }
+      return fail(500,'Не удалось выполнить запрос. Попробуйте ещё раз.');
+    }
   }
 };
