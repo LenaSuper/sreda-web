@@ -158,18 +158,13 @@ async function staff(env, request, route) {
   }
   return json({ok:true});
 }
-async function publish(env, request) {
-  const input = await body(request, 8*1024*1024);
-  if (!input || !sha.test(input.head) || !Array.isArray(input.files) || input.files.length < 1 ||
-    input.files.length > files.size || new Set(input.files.map(x=>x?.path)).size !== input.files.length ||
-    !input.files.every(x=>x && files.has(x.path) && typeof x.content === 'string' && x.content.length < 800000) ||
-    !Array.isArray(input.uploads) || input.uploads.length > 12 || !input.uploads.every(x=>x &&
-      /^assets\/portfolio\/[a-f0-9-]{36}\.jpg$/.test(x.path) && typeof x.data === 'string' && x.data.length < 900000 &&
-      /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(x.data))) return fail(400,'Проверьте размер и формат изменений. За раз можно загрузить до 12 изображений.');
-  if (!env.GITHUB_TOKEN) return fail(503,'Администратор ещё не подключил публикацию.');
-  const token = env.GITHUB_TOKEN.trim();
-  if (!/^github_pat_[A-Za-z0-9_]+$/.test(token)) return fail(503,'В GITHUB_TOKEN нужен Fine-grained ключ GitHub, начинающийся с github_pat_.');
-  const gh = async (path, method='GET', value) => {
+async function github(env, path, method='GET', value) {
+  const token = env.GITHUB_TOKEN?.trim() || '';
+  if (!/^github_pat_[A-Za-z0-9_]+$/.test(token)) {
+    const error = new Error('Invalid configured token');
+    error.configToken = true;
+    throw error;
+  }
     const response = await fetch(repo+path, {method, redirect:'error', headers:{
       Authorization:'Bearer '+token, 'User-Agent':'SREDA Admin', Accept:'application/vnd.github+json',
       'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'
@@ -186,7 +181,28 @@ async function publish(env, request) {
       throw error;
     }
     return response.json();
-  };
+}
+
+async function readContent(env) {
+  const branch = await github(env, '/git/ref/heads/main');
+  const head = branch.object.sha;
+  const entries = await Promise.all(Array.from(files, async path => {
+    const file = await github(env, '/contents/' + path + '?ref=' + head);
+    if (file.encoding !== 'base64' || typeof file.content !== 'string') throw new Error('Unsupported file encoding');
+    return [path, file.content];
+  }));
+  return json({head, files: Object.fromEntries(entries)});
+}
+
+async function publish(env, request) {
+  const input = await body(request, 8*1024*1024);
+  if (!input || !sha.test(input.head) || !Array.isArray(input.files) || input.files.length < 1 ||
+    input.files.length > files.size || new Set(input.files.map(x=>x?.path)).size !== input.files.length ||
+    !input.files.every(x=>x && files.has(x.path) && typeof x.content === 'string' && x.content.length < 800000) ||
+    !Array.isArray(input.uploads) || input.uploads.length > 12 || !input.uploads.every(x=>x &&
+      /^assets\/portfolio\/[a-f0-9-]{36}\.jpg$/.test(x.path) && typeof x.data === 'string' && x.data.length < 900000 &&
+      /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(x.data))) return fail(400,'Проверьте размер и формат изменений. За раз можно загрузить до 12 изображений.');
+  const gh = (path, method, value) => github(env, path, method, value);
   const branch = await gh('/git/ref/heads/main');
   if (branch.object.sha !== input.head) return fail(409,'Сайт уже изменился. Скопируйте правки и перезагрузите редактор.');
   const base = await gh('/git/commits/'+input.head);
@@ -222,6 +238,7 @@ export default {
       }
       const {user, tokenHash} = current;
       if (method === 'GET' && path === '/api/me') return json(user);
+      if (method === 'GET' && path === '/api/content') return await readContent(env);
       if (method === 'POST' && path === '/api/logout') {
         await statement(env,'DELETE FROM sessions WHERE token_hash=?',tokenHash).run();
         return json({ok:true},200,{'Set-Cookie':cookieValue('',0)});
@@ -250,6 +267,7 @@ export default {
       if (method === 'GET' && (path === '/' || assets.has(path))) return serve(path === '/' ? '/editor.html' : path);
       return fail(404,'Страница не найдена.');
     } catch (error) {
+      if (error.configToken) return fail(503,'В GITHUB_TOKEN нужен Fine-grained ключ GitHub, начинающийся с github_pat_.');
       if (error.githubStatus) {
         const advice = error.githubStatus === 401 ? ' Проверьте значение и срок действия секрета GITHUB_TOKEN.' :
           error.githubStatus === 403 || error.githubStatus === 404 ? ' Проверьте доступ ключа к LenaSuper/sreda-web и право Contents: Read and write.' :

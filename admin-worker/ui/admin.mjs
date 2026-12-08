@@ -1,8 +1,6 @@
 import {accountRequest, mountAccount} from './account.mjs';
 import {mountCollections, applyCollections} from './collections.mjs';
 
-const repository = 'LenaSuper/sreda-web';
-const apiRoot = 'https://api.github.com/repos/' + repository;
 const services = [
   ['landing', 'Лендинг', 'lending-pod-klyuch/index.html'],
   ['business', 'Сайт компании', 'sait-kompanii/index.html'],
@@ -74,22 +72,6 @@ const groups = [
     field('Текст над формой', [onHome('#brief > div > p:first-of-type')], {long: true})
   ]]
 ];
-
-async function request(path, {method = 'GET', token, data} = {}) {
-  const headers = {Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
-  if (token) headers.Authorization = 'Bearer ' + token;
-  if (data) headers['Content-Type'] = 'application/json';
-  const response = await fetch(apiRoot + path, {
-    method, headers, body: data ? JSON.stringify(data) : undefined,
-    cache: 'no-store', credentials: 'omit', redirect: 'error'
-  });
-  if (!response.ok) {
-    if (response.status === 401 || response.status === 403) throw new Error('GitHub отклонил запрос. Проверьте срок действия ключа и право записи в репозиторий.');
-    if (response.status === 409 || response.status === 422) throw new Error('GitHub не принял публикацию. Возможно, репозиторий изменился или ветка защищена.');
-    throw new Error('GitHub вернул ошибку ' + response.status + '.');
-  }
-  return response.json();
-}
 
 function decode(content) {
   return new TextDecoder('utf-8', {fatal: true}).decode(Uint8Array.from(atob(content), c => c.charCodeAt(0)));
@@ -246,12 +228,8 @@ function render() {
 }
 
 async function load() {
-  const {object} = await request('/git/ref/heads/main');
-  const files = await Promise.all(paths.map(async path => {
-    const file = await request('/contents/' + path + '?ref=' + object.sha);
-    return [path, decode(file.content)];
-  }));
-  snapshot = {head: object.sha, source: Object.fromEntries(files)};
+  const {head, files} = await accountRequest('content');
+  snapshot = {head, source: Object.fromEntries(paths.map(path => [path, decode(files[path])]))};
   render();
   $('#status').textContent = '';
 }
