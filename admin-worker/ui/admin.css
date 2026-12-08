@@ -97,3 +97,18 @@ dialog::backdrop { background: #22211faa }
 @media (prefers-reduced-motion:reduce) {
   .cms *, .cms *::backdrop { animation:none !important; transition:none !important }
 }
+
+.cms #traffic { grid-column:1 / -1 }
+.traffic-header { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:10px }
+.traffic-header h2 { margin:0 }
+.traffic-header select { padding:7px; border-radius:8px; background:white; font:inherit }
+#traffic-status { color:#55596a }
+#traffic-chart svg { display:block; width:100%; height:auto; max-height:310px; animation:cms-enter 210ms ease both }
+#traffic-chart text { fill:#55596a; font-size:17px }
+.traffic-grid { stroke:#e7e7e7 }
+.traffic-area { fill:#ffda24; fill-opacity:.24 }
+.traffic-line { fill:none; stroke:#967200; stroke-width:2 }
+.traffic-dot { fill:#967200 }
+#traffic-details summary { cursor:pointer }
+#traffic-details table { width:100%; border-collapse:collapse; text-align:left }
+#traffic-details :is(th,td) { border-bottom:1px solid #e7e7e7; padding:6px 8px }

@@ -270,6 +270,44 @@ async function github(env, path, method='GET', value) {
     return response.json();
 }
 
+async function traffic(env, period) {
+  const days = Number(period || '7');
+  if (days !== 7 && days !== 30) return fail(400, 'Выберите период 7 или 30 дней.');
+  const token = env.YANDEX_METRIKA_TOKEN?.trim();
+  if (!token) return fail(503, 'Для графика нужно подключить токен Яндекс Метрики в Cloudflare.');
+
+  const url = new URL('https://api-metrika.yandex.net/stat/v1/data/bytime');
+  url.search = new URLSearchParams({
+    ids: '114335816', metrics: 'ym:s:visits', group: 'day',
+    date1: days + 'daysAgo', date2: 'yesterday'
+  });
+  const result = await fetch(url, {
+    headers: {Authorization: 'OAuth ' + token, Accept: 'application/json'},
+    redirect: 'manual', signal: AbortSignal.timeout(10000)
+  }).catch(() => null);
+  if (result?.status === 401 || result?.status === 403) {
+    return fail(502, 'Метрика отклонила запрос. Проверьте токен и доступ к счётчику 114335816.');
+  }
+  if (!result?.ok) return fail(502, 'Метрика временно недоступна. Попробуйте позже.');
+
+  const report = await result.json().catch(() => null);
+  const start = report?.query?.date1;
+  const end = report?.query?.date2;
+  const visits = report?.totals?.[0];
+  const datePattern = /^\d{4}-\d{2}-\d{2}$/;
+  const firstDay = Date.parse(start + 'T00:00:00Z');
+  const lastDay = Date.parse(end + 'T00:00:00Z');
+  const dayMs = 86400000;
+  if (!datePattern.test(start) || !datePattern.test(end) || !Number.isFinite(firstDay) ||
+      lastDay - firstDay !== (days - 1) * dayMs || !Array.isArray(visits) ||
+      visits.length !== days || !visits.every(value => Number.isFinite(value) && value >= 0)) {
+    return fail(502, 'Метрика вернула неполный отчёт. Попробуйте позже.');
+  }
+  return json({points: visits.map((value, index) => ({
+    date: new Date(firstDay + index * dayMs).toISOString().slice(0, 10), visits: value
+  })), sampled: report.sampled === true});
+}
+
 async function readContent(env) {
   const branch = await github(env, '/git/ref/heads/main');
   const head = branch.object.sha;
@@ -326,6 +364,9 @@ export default {
       }
       const {user, tokenHash} = current;
       if (method === 'GET' && path === '/api/me') return json(user);
+      if (method === 'GET' && path === '/api/traffic') {
+        return user.role === 'owner' ? await traffic(env, url.searchParams.get('days')) : fail(403, 'Статистика доступна владельцу.');
+      }
       if (method === 'GET' && path === '/api/content') return await readContent(env);
       if (method === 'POST' && path === '/api/logout') {
         await statement(env,'DELETE FROM sessions WHERE token_hash=?',tokenHash).run();

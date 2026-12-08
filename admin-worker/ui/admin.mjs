@@ -308,12 +308,97 @@ form.addEventListener('invalid', event => {
   }
 }, true);
 
+function renderTraffic(points) {
+  const ns = 'http://www.w3.org/2000/svg';
+  function svg(tag, attributes) {
+    const element = document.createElementNS(ns, tag);
+    for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
+    return element;
+  }
+  const graph = svg('svg', {viewBox:'0 0 640 190', 'aria-hidden':'true'});
+  const max = Math.max(1, ...points.map(point => point.visits));
+  const coords = points.map((point, index) => [
+    24 + index * 592 / (points.length - 1), 150 - 130 * point.visits / max
+  ]);
+  for (const y of [20, 85, 150]) {
+    graph.append(svg('line', {x1:24, x2:616, y1:y, y2:y, class:'traffic-grid'}));
+  }
+  graph.append(svg('polygon', {class:'traffic-area', points:'24,150 ' + coords.join(' ') + ' 616,150'}));
+  graph.append(svg('polyline', {class:'traffic-line', points:coords.join(' ')}));
+
+  const rows = [];
+  points.forEach(({date, visits}, index) => {
+    const label = date.slice(8) + '.' + date.slice(5, 7);
+    const [x,y] = coords[index];
+    const dot = svg('circle', {cx:x, cy:y, r:points.length > 7 ? 3 : 5, class:'traffic-dot'});
+    const title = svg('title', {});
+    title.textContent = label + ' · ' + visits.toLocaleString('ru-RU') + ' виз.';
+    dot.append(title);
+    graph.append(dot);
+    if (index === 0 || index === points.length - 1 || index === Math.floor(points.length / 2)) {
+      const axis = svg('text', {x, y:178, 'text-anchor':index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle'});
+      axis.textContent = label;
+      graph.append(axis);
+    }
+    const row = document.createElement('tr');
+    row.insertCell().textContent = date.split('-').reverse().join('.');
+    row.insertCell().textContent = visits.toLocaleString('ru-RU');
+    rows.push(row);
+  });
+  $('#traffic-chart').replaceChildren(graph);
+  $('#traffic-details tbody').replaceChildren(...rows);
+  $('#traffic-details').hidden = false;
+}
+
+function mountTraffic() {
+  const period = $('#traffic-period');
+  const status = $('#traffic-status');
+  const reports = new Map();
+  let request = 0;
+  let previousPeriod;
+  async function refresh() {
+    const days = period.value;
+    const generation = ++request;
+    $('#traffic-chart').replaceChildren();
+    $('#traffic-details').hidden = true;
+    status.textContent = 'Загружаем данные Метрики…';
+    try {
+      const report = reports.get(days) || await accountRequest('traffic?days=' + days);
+      reports.set(days, report);
+      if (generation !== request) return;
+      renderTraffic(report.points);
+      const total = report.points.reduce((sum, point) => sum + point.visits, 0);
+      status.textContent = 'Визиты за период · ' + total.toLocaleString('ru-RU') +
+        (report.sampled ? ' (по выборке Метрики)' : '');
+    } catch (error) {
+      if (generation !== request) return;
+      status.textContent = error.message || 'Не удалось получить статистику.';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'secondary';
+      retry.textContent = 'Повторить';
+      retry.onclick = refresh;
+      status.append(' ', retry);
+    }
+  }
+  function show() {
+    if ($('#cms-overview').hidden || period.value === previousPeriod) return;
+    previousPeriod = period.value;
+    refresh();
+  }
+  $('#traffic').hidden = false;
+  period.addEventListener('change', show);
+  window.addEventListener('hashchange', show);
+  show();
+}
+
 async function start() {
   activeUser = await accountRequest('me');
   $('#profile-link').textContent = ({owner:'Владелец',editor:'Редактор',viewer:'Наблюдатель'})[activeUser.role] || activeUser.username;
   $('.cms-nav [data-view="users"]').hidden = activeUser.role !== 'owner';
   await mountAccount(activeUser);
   updateView();
+  if (activeUser.role === 'owner') mountTraffic();
   await load();
 }
 start().catch(error => {
