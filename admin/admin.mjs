@@ -1,0 +1,273 @@
+const repository = 'LenaSuper/sreda-web';
+const apiRoot = 'https://api.github.com/repos/' + repository;
+const services = [
+  ['landing', 'Лендинг', 'lending-pod-klyuch/index.html'],
+  ['business', 'Сайт компании', 'sait-kompanii/index.html'],
+  ['shop', 'Интернет-магазин', 'internet-magazin/index.html']
+];
+const paths = ['index.html', ...services.map(service => service[2])];
+const home = 'index.html';
+const parser = new DOMParser();
+const $ = selector => document.querySelector(selector);
+const form = $('#editor');
+const publishForm = $('#publish');
+const dialog = $('#review');
+let snapshot;
+let pending;
+
+function node(doc, selector) {
+  const match = doc.querySelector(selector);
+  if (!match) throw new Error('В исходнике не найден блок ' + selector + '. Публикация остановлена.');
+  return match;
+}
+
+const binding = (path, selector, attribute) => ({path, selector, attribute});
+const onHome = (selector, attribute) => binding(home, selector, attribute);
+const field = (label, bindings, options = {}) => ({label, bindings, ...options});
+const groups = [
+  ['Главная', [
+    field('Заголовок в поиске', [onHome('title'), onHome('meta[property="og:title"]', 'content')], {max: 100}),
+    field('Описание в поиске', [onHome('meta[name=description]', 'content'), onHome('meta[property="og:description"]', 'content')], {long: true, max: 250}),
+    field('Главный заголовок — первая строка', [onHome('.hero h1 span:nth-child(1) em')]),
+    field('Главный заголовок — вторая строка', [onHome('.hero h1 span:nth-child(2)')]),
+    field('Главный заголовок — третья строка', [onHome('.hero h1 span:nth-child(3)')]),
+    field('Текст первого экрана', [onHome('.hero p')], {long: true}),
+    field('Текст жёлтой кнопки', [onHome('.hero-actions .btn')], {max: 50})
+  ]],
+  ...services.map(([key, title, path], index) => {
+    const card = '#formats .grid article:nth-child(' + (index + 1) + ')';
+    const page = (selector, attribute) => binding(path, selector, attribute);
+    return [title, [
+      field('Краткое описание на главной', [onHome(card + ' > p')], {long: true}),
+      field('Цена от, ₽', [onHome(card + ' .price'), page('.service-price')], {price: key}),
+      field('Заголовок страницы', [page('h1')]),
+      field('Заголовок в поиске', [page('title')], {max: 100}),
+      field('Описание в поиске', [page('meta[name=description]', 'content')], {long: true, max: 250}),
+      field('Введение', [page('main > p:first-of-type')], {long: true}),
+      ...[1, 2, 3].map(n => field('Что входит — пункт ' + n, [page('main > ul > li:nth-child(' + n + ')')], {long: true})),
+      field('Что поможет оценить проект', [page('main > ul + h2 + p')], {long: true})
+    ]];
+  }),
+  ['Контакты и форма', [
+    field('Email для заявок', [
+      onHome('footer a[href^="mailto:"]'), 
+      onHome('#brief a[href^="mailto:"]', 'href'),
+      ...services.map(service => binding(service[2], 'footer a[href^="mailto:"]'))
+    ], {email: true, max: 180}),
+    field('Текст над формой', [onHome('#brief > div > p:first-of-type')], {long: true})
+  ]]
+];
+
+async function request(path, {method = 'GET', token, data} = {}) {
+  const headers = {Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28'};
+  if (token) headers.Authorization = 'Bearer ' + token;
+  if (data) headers['Content-Type'] = 'application/json';
+  const response = await fetch(apiRoot + path, {
+    method, headers, body: data ? JSON.stringify(data) : undefined,
+    cache: 'no-store', credentials: 'omit', redirect: 'error'
+  });
+  if (!response.ok) {
+    if (response.status === 401 || response.status === 403) throw new Error('GitHub отклонил запрос. Проверьте срок действия ключа и право записи в репозиторий.');
+    if (response.status === 409 || response.status === 422) throw new Error('GitHub не принял публикацию. Возможно, репозиторий изменился или ветка защищена.');
+    throw new Error('GitHub вернул ошибку ' + response.status + '.');
+  }
+  return response.json();
+}
+
+function decode(content) {
+  return new TextDecoder('utf-8', {fatal: true}).decode(Uint8Array.from(atob(content), c => c.charCodeAt(0)));
+}
+
+function documents(source) {
+  return Object.fromEntries(paths.map(path => [path, parser.parseFromString(source[path], 'text/html')]));
+}
+
+function readValue(docs, spec) {
+  const {path, selector, attribute} = spec.bindings[0];
+  const element = node(docs[path], selector);
+  const value = attribute ? element.getAttribute(attribute) : element.textContent.trim();
+  return spec.price ? value.replace(/[^0-9]/g, '') : value;
+}
+
+function changePrice(doc, key, amount) {
+  const script = Array.from(doc.scripts).find(item => item.textContent.includes('const plans = {'));
+  const pattern = new RegExp('(^[ \\t]*' + key + ': \\[[^,]+, )\\d+(,)', 'm');
+  if (!script || !pattern.test(script.textContent)) throw new Error('Не удалось найти цену в калькуляторе.');
+  script.textContent = script.textContent.replace(pattern, (_, prefix, comma) => prefix + amount + comma);
+  if (key === 'landing') {
+    const intro = node(doc, '.hero p');
+    const old = /Лендинг — от [\d\s\u00a0\u202f]+ ₽/;
+    if (old.test(intro.textContent)) intro.textContent = intro.textContent.replace(old, 'Лендинг — от ' + rubles(amount) + ' ₽');
+    for (const selector of ['meta[name=description]', 'meta[property="og:description"]']) {
+      const element = node(doc, selector);
+      element.content = element.content.replace(/Лендинг от [\d\s\u00a0\u202f]+ ₽/, 'Лендинг от ' + rubles(amount) + ' ₽');
+    }
+  }
+}
+
+function rubles(value) { return Number(value).toLocaleString('ru-RU'); }
+
+function buildChanges(inputValues) {
+  const docs = documents(snapshot.source);
+  const changes = [];
+  const modified = new Set();
+  const prices = [];
+  for (const {spec, value, group, before} of inputValues) {
+    if (value === before) continue;
+    if (spec.email && !/^[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+$/.test(value)) throw new Error('Проверьте адрес email.');
+    if (spec.price && !/^[1-9][0-9]{0,8}$/.test(value)) throw new Error('Введите цену целым числом.');
+    changes.push({group, label: spec.label, before, value});
+    for (const {path, selector, attribute} of spec.bindings) {
+      const element = node(docs[path], selector);
+      if (spec.email) {
+        element.setAttribute('href', 'mailto:' + value);
+        if (!attribute) element.textContent = value;
+      } else if (attribute) element.setAttribute(attribute, value);
+      else element.textContent = spec.price ? 'от ' + rubles(value) + ' ₽' : value;
+      modified.add(path);
+    }
+    if (spec.email) {
+      const mainScript = Array.from(docs[home].scripts).find(item => item.textContent.includes('form.onsubmit'));
+      if (!mainScript || !mainScript.textContent.includes(before)) throw new Error('Не удалось обновить запасной контакт в сообщении формы.');
+      mainScript.textContent = mainScript.textContent.replace(before, () => value);
+    }
+    if (spec.price) prices.push({spec, value});
+  }
+  for (const {spec, value} of prices) {
+      changePrice(docs[home], spec.price, value);
+      const page = docs[spec.bindings[1].path];
+      const description = node(page, 'meta[name=description]');
+      description.content = description.content.replace(/Стоимость от [\d\s\u00a0\u202f]+ ₽/, 'Стоимость от ' + rubles(value) + ' ₽');
+  }
+  const files = Array.from(modified, path => ({
+    path, mode: '100644', type: 'blob', content: '<!doctype html>\n' + docs[path].documentElement.outerHTML + '\n'
+  }));
+  return {changes, files};
+}
+
+function render() {
+  const docs = documents(snapshot.source);
+  $('#sections').replaceChildren();
+  $('#fields').replaceChildren();
+  const inputs = [];
+  groups.forEach(([group, specs], index) => {
+    const section = document.createElement('section');
+    section.id = 'section-' + index;
+    const link = document.createElement('a');
+    link.href = '#' + section.id;
+    link.textContent = group;
+    $('#sections').append(link);
+    const heading = document.createElement('h2');
+    heading.textContent = group;
+    section.append(heading);
+    specs.forEach(spec => {
+      const wrapper = document.createElement('div');
+      wrapper.className = 'field';
+      const label = document.createElement('label');
+      const input = document.createElement(spec.long ? 'textarea' : 'input');
+      input.id = 'field-' + inputs.length;
+      label.htmlFor = input.id;
+      label.textContent = spec.label;
+      input.required = true;
+      input.maxLength = spec.max || 650;
+      if (spec.price) {
+        input.inputMode = 'numeric';
+        input.pattern = '[1-9][0-9]{0,8}';
+      }
+      if (spec.email) {
+        input.type = 'email';
+      }
+      const before = readValue(docs, spec);
+      input.value = before;
+      wrapper.append(label, input);
+      section.append(wrapper);
+      inputs.push({input, spec, group, before});
+    });
+    $('#fields').append(section);
+  });
+  form.onsubmit = event => {
+    event.preventDefault();
+    try {
+      const values = inputs.map(item => ({...item, value: item.input.value.trim()}));
+      if (values.some(item => !item.value)) throw new Error('Заполните все поля, которые меняете.');
+      pending = buildChanges(values);
+      $('#status').textContent = pending.changes.length ? '' : 'Изменений пока нет.';
+      if (!pending.changes.length) return;
+      $('#diff').replaceChildren(...pending.changes.map(({group, label, before, value}) => {
+        const row = document.createElement('p');
+        const title = document.createElement('strong');
+        const previous = document.createElement('del');
+        const next = document.createElement('ins');
+        title.textContent = group + ' · ' + label;
+        previous.textContent = before;
+        next.textContent = value;
+        row.append(title, document.createElement('br'), previous, document.createElement('br'), next);
+        return row;
+      }));
+      $('#publish-status').textContent = '';
+      dialog.showModal();
+    } catch (error) {
+      $('#status').textContent = error.message;
+    }
+  };
+  form.hidden = false;
+}
+
+async function load() {
+  const {object} = await request('/git/ref/heads/main');
+  const files = await Promise.all(paths.map(async path => {
+    const file = await request('/contents/' + path + '?ref=' + object.sha);
+    return [path, decode(file.content)];
+  }));
+  snapshot = {head: object.sha, source: Object.fromEntries(files)};
+  render();
+  $('#status').textContent = '';
+}
+
+$('#back').onclick = () => dialog.close();
+dialog.addEventListener('close', () => { $('#token').value = ''; });
+dialog.addEventListener('cancel', event => {
+  if (publishForm.querySelector('button[type=submit]').disabled) event.preventDefault();
+});
+
+publishForm.onsubmit = async event => {
+  event.preventDefault();
+  const tokenInput = $('#token');
+  const token = tokenInput.value.trim();
+  if (!/^github_pat_[A-Za-z0-9_]+$/.test(token)) {
+    $('#publish-status').textContent = 'Введите fine-grained ключ GitHub.';
+    return;
+  }
+  tokenInput.value = '';
+  const buttons = Array.from(publishForm.querySelectorAll('button'));
+  buttons.forEach(button => { button.disabled = true; });
+  $('#publish-status').textContent = 'Публикуем изменения…';
+  let committed = false;
+  try {
+    const {object} = await request('/git/ref/heads/main', {token});
+    if (object.sha !== snapshot.head) throw new Error('Сайт уже изменился. Скопируйте свои правки и перезагрузите редактор.');
+    const {tree: base} = await request('/git/commits/' + snapshot.head, {token});
+    const tree = await request('/git/trees', {method: 'POST', token, data: {base_tree: base.sha, tree: pending.files}});
+    const commit = await request('/git/commits', {method: 'POST', token, data: {
+      message: 'Обновление сайта из редактора СРЕДА', tree: tree.sha, parents: [snapshot.head]
+    }});
+    await request('/git/refs/heads/main', {method: 'PATCH', token, data: {sha: commit.sha, force: false}});
+    committed = true;
+    dialog.close();
+    await load();
+    $('#status').textContent = 'Правки сохранены в GitHub. GitHub Pages обновит сайт после сборки.';
+  } catch (error) {
+    if (committed) {
+      $('#status').textContent = 'Правки сохранены. Перезагрузите редактор, чтобы увидеть актуальные данные.';
+      form.hidden = true;
+    } else {
+      $('#publish-status').textContent = error.message;
+    }
+  } finally {
+    buttons.forEach(button => { button.disabled = false; });
+  }
+};
+
+load().catch(error => {
+  $('#status').textContent = 'Не удалось загрузить редактор. ' + error.message;
+});
