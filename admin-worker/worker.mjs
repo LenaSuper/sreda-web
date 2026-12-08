@@ -69,8 +69,7 @@ async function includeSession(env, user) {
   if (!result.meta.changes) return fail(401, 'Войдите снова.');
   return json({ok:true}, 200, {'Set-Cookie':cookieValue(value, ttl)});
 }
-async function body(request, max) {
-  if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return null;
+async function readBody(request, max) {
   const reader = request.body?.getReader();
   if (!reader) return null;
   const decode = new TextDecoder('utf-8', {fatal:true});
@@ -84,10 +83,82 @@ async function body(request, max) {
       if (count > max) { await reader.cancel(); return null; }
       text += decode.decode(value, {stream:true});
     }
-    const value = JSON.parse(text + decode.decode());
+    return text + decode.decode();
+  } catch { return null; }
+}
+async function body(request, max) {
+  if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return null;
+  try {
+    const value = JSON.parse(await readBody(request, max));
     return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
   } catch { return null; }
 }
+
+function recoveryPage(message = '', status = 200) {
+  const page = `<!doctype html><html lang="ru"><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Восстановление пароля — СРЕДА</title><link rel="stylesheet" href="/admin.css">
+    <main><h1>Восстановление пароля владельца</h1>
+    <p role="status">${message}</p>
+    <form method="post" action="/owner-recovery">
+      <p><label>Одноразовый код <input type="password" name="key" autocomplete="off" required maxlength="64"></label></p>
+      <p><label>Новый пароль <input type="password" name="password" autocomplete="new-password" required minlength="14" maxlength="160"></label></p>
+      <p><label>Повтори пароль <input type="password" name="confirm" autocomplete="new-password" required minlength="14" maxlength="160"></label></p>
+      <button type="submit">Задать новый пароль</button>
+    </form><p><a href="/login.html">Вернуться ко входу</a></p></main></html>`;
+  return new Response(page, {status, headers: {
+    ...responseHeaders,
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Security-Policy': responseHeaders['Content-Security-Policy'].replace("form-action 'none'", "form-action 'self'")
+  }});
+}
+
+async function recoverOwner(request, env) {
+  const secret = /^(\d{13}):([a-f0-9]{64})$/.exec(env.OWNER_RECOVERY_KEY || '');
+  const now = Date.now();
+  if (!secret || +secret[1] <= now || +secret[1] > now + 30 * 60000) {
+    return fail(404, 'Восстановление пароля не включено.');
+  }
+  if (request.method === 'GET') return recoveryPage();
+
+  const ip = await digest(request.headers.get('CF-Connecting-IP') || 'local');
+  if (!await limit(env, 'owner-recovery-ip:' + ip, 8)) {
+    return recoveryPage('Слишком много попыток. Попробуй через 15 минут.', 429);
+  }
+  if (request.headers.get('Content-Type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
+    return recoveryPage('Открой форму и попробуй снова.', 400);
+  }
+  const input = new URLSearchParams(await readBody(request, 8192) || '');
+  const key = input.get('key') || '';
+  if (!same(await digest(key), await digest(secret[2]))) {
+    return recoveryPage('Неверный код восстановления.', 403);
+  }
+  const password = input.get('password');
+  if (!validPassword(password) || password !== input.get('confirm')) {
+    return recoveryPage('Пароли должны совпадать. Используй от 14 до 160 символов.', 400);
+  }
+
+  const salt = random();
+  const next = await hashPassword(password, salt, env.PASSWORD_PEPPER);
+  const marker = 'owner-recovery-used:' + await digest(key);
+  if (+secret[1] <= Date.now()) return recoveryPage('Срок действия кода истёк.', 403);
+
+  // The token marker, password update and session revocation commit together.
+  const result = await env.DB.batch([
+    statement(env, `UPDATE users SET salt=?,password_hash=?
+      WHERE username='owner' AND role='owner' AND enabled=1
+      AND NOT EXISTS (SELECT 1 FROM login_limits WHERE bucket=?)`, salt, next, marker),
+    statement(env, `INSERT INTO login_limits
+      SELECT ?,1,? WHERE EXISTS (SELECT 1 FROM users WHERE username='owner' AND password_hash=?)`, marker, +secret[1] + 86400000, next),
+    statement(env, `DELETE FROM sessions WHERE username='owner'
+      AND EXISTS (SELECT 1 FROM users WHERE username='owner' AND password_hash=?)`, next)
+  ]);
+  if (!result[0].meta.changes) return recoveryPage('Код уже использован или аккаунт недоступен.', 409);
+  return new Response(null, {status: 303, headers: {
+    ...responseHeaders, Location: '/login.html', 'Set-Cookie': cookieValue('', 0)
+  }});
+}
+
 async function limit(env, bucket, threshold) {
   const now = Date.now();
   const entry = await statement(env, `INSERT INTO login_limits VALUES (?,1,?)
@@ -246,6 +317,7 @@ export default {
         setup:!!env.SETUP_KEY && !await statement(env,"SELECT 1 FROM users WHERE username='owner'").first()
       });
       if (method === 'POST' && ['/api/login','/api/setup'].includes(path)) return await login(request,env,context,path==='/api/setup');
+      if (path === '/owner-recovery') return await recoverOwner(request, env);
       const current = await session(request,env);
       if (!current) {
         if (method === 'GET' && ['/', '/editor.html'].includes(path)) return new Response(null,{status:303,headers:{...responseHeaders,Location:'/login.html'}});
