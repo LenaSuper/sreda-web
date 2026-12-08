@@ -33,3 +33,10 @@ dialog::backdrop { background: #22211faa }
 #diff del { color: #6b423d }
 #diff ins { color: #2f5e34; text-decoration: none }
 :focus-visible { outline: 3px solid #5679a6; outline-offset: 3px }
+
+.collection-row { border: 1px solid #dfddd3; border-radius: 12px; margin: 0 0 16px; padding: 14px; min-width: 0 }
+.collection-row :is(input,textarea,select) { display: block; margin: 4px 0 12px }
+.collection-row select { max-width: 100%; padding: 8px; font: inherit }
+.collection-preview { display: block; width: min(100%, 260px); height: auto; margin: 10px 0 }
+.collection-preview[hidden] {display:none}
+#diff :is(del,ins) {white-space:pre-line}

@@ -1,3 +1,5 @@
+import {mountCollections, applyCollections} from './collections.mjs';
+
 const repository = 'LenaSuper/sreda-web';
 const apiRoot = 'https://api.github.com/repos/' + repository;
 const services = [
@@ -107,7 +109,7 @@ function changePrice(doc, key, amount) {
 
 function rubles(value) { return Number(value).toLocaleString('ru-RU'); }
 
-function buildChanges(inputValues) {
+function buildChanges(inputValues, editors) {
   const docs = documents(snapshot.source);
   const changes = [];
   const modified = new Set();
@@ -139,10 +141,12 @@ function buildChanges(inputValues) {
       const description = node(page, 'meta[name=description]');
       description.content = description.content.replace(/Стоимость от [\d\s\u00a0\u202f]+ ₽/, 'Стоимость от ' + rubles(value) + ' ₽');
   }
+  const collectionChanges = applyCollections(docs[home], editors, changes);
+  if (collectionChanges.changed) modified.add(home);
   const files = Array.from(modified, path => ({
     path, mode: '100644', type: 'blob', content: '<!doctype html>\n' + docs[path].documentElement.outerHTML + '\n'
   }));
-  return {changes, files};
+  return {changes, files, uploads: collectionChanges.uploads};
 }
 
 function render() {
@@ -185,12 +189,13 @@ function render() {
     });
     $('#fields').append(section);
   });
+  const editors = mountCollections(docs[home], $('#sections'), $('#fields'));
   form.onsubmit = event => {
     event.preventDefault();
     try {
       const values = inputs.map(item => ({...item, value: item.input.value.trim()}));
       if (values.some(item => !item.value)) throw new Error('Заполните все поля, которые меняете.');
-      pending = buildChanges(values);
+      pending = buildChanges(values, editors);
       $('#status').textContent = pending.changes.length ? '' : 'Изменений пока нет.';
       if (!pending.changes.length) return;
       $('#diff').replaceChildren(...pending.changes.map(({group, label, before, value}) => {
@@ -247,7 +252,12 @@ publishForm.onsubmit = async event => {
     const {object} = await request('/git/ref/heads/main', {token});
     if (object.sha !== snapshot.head) throw new Error('Сайт уже изменился. Скопируйте свои правки и перезагрузите редактор.');
     const {tree: base} = await request('/git/commits/' + snapshot.head, {token});
-    const tree = await request('/git/trees', {method: 'POST', token, data: {base_tree: base.sha, tree: pending.files}});
+    const assets = [];
+    for (const upload of pending.uploads) {
+      const blob = await request('/git/blobs', {method: 'POST', token, data: {content: upload.data.split(',')[1], encoding: 'base64'}});
+      assets.push({path: upload.path, mode: '100644', type: 'blob', sha: blob.sha});
+    }
+    const tree = await request('/git/trees', {method: 'POST', token, data: {base_tree: base.sha, tree: [...pending.files, ...assets]}});
     const commit = await request('/git/commits', {method: 'POST', token, data: {
       message: 'Обновление сайта из редактора СРЕДА', tree: tree.sha, parents: [snapshot.head]
     }});
