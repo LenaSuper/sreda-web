@@ -56,7 +56,7 @@ async function compress(file) {
   } finally { image.close(); }
 }
 
-function addRow(spec, mount, value = {}) {
+function addRow(spec, mount, value = {}, legacy = false) {
   const row = element(document, 'fieldset');
   row.className = 'collection-row';
   row.append(element(document, 'legend', spec.id === 'projects' ? 'Карточка проекта' : 'Карточка отзыва'));
@@ -65,7 +65,8 @@ function addRow(spec, mount, value = {}) {
     const label = element(document, 'label', caption);
     const input = element(document, choices ? 'select' : key === 'text' ? 'textarea' : 'input');
     if (choices) {
-      for (const choice of choices) input.append(element(document, 'option', choice));
+      const options = value[key] && !choices.includes(value[key]) ? [...choices, value[key]] : choices;
+      for (const choice of options) input.append(element(document, 'option', choice));
     } else {
       input.maxLength = max;
       if (key === 'url') input.type = 'url';
@@ -94,7 +95,7 @@ function addRow(spec, mount, value = {}) {
     function showImage() {
       const src = upload?.data || image;
       preview.hidden = !src;
-      removeImage.hidden = !src;
+      removeImage.hidden = !src || legacy;
       if (src) preview.src = upload ? src : new URL(src, 'https://sreda-web.ru/').href;
       else preview.removeAttribute('src');
     }
@@ -138,7 +139,7 @@ function addRow(spec, mount, value = {}) {
   remove.type = 'button';
   remove.className = 'secondary';
   remove.onclick = () => row.remove();
-  row.append(remove);
+  if (!legacy) row.append(remove);
   mount.append(row);
   return {row, get() {
     if (loading) throw new Error('Дождитесь загрузки скриншота.');
@@ -147,7 +148,7 @@ function addRow(spec, mount, value = {}) {
       if (required && !values[key]) throw new Error('Заполните поле «' + caption + '».');
     }
     if (spec.id === 'projects') {
-      values.url = link(values.url);
+      if (Object.hasOwn(values, 'url')) values.url = link(values.url);
       values.image = upload ? '/' + upload.path : image;
     }
     return {values, upload};
@@ -167,6 +168,21 @@ export function mountCollections(doc, nav, container) {
         ? 'Новые карточки появятся под существующим портфолио.'
         : 'Добавляйте отзывы клиентов, которые разрешили публикацию. Первый отзыв откроет раздел на главной.'));
     const mount = element(document, 'div');
+    const existing = spec.id === 'projects'
+      ? Array.from(doc.querySelectorAll('#portfolio .mosaic .case'), card => ({
+          title: card.querySelector('h3')?.textContent || '',
+          kind: card.querySelector('.project-status')?.textContent || '',
+          text: card.querySelector('p:last-child')?.textContent || '',
+          url: '', image: card.querySelector('img')?.getAttribute('src') || ''
+        }))
+      : [];
+    const legacyMount = element(document, 'div');
+    if (existing.length) {
+      section.append(element(document, 'h3', 'Проекты в карусели'), legacyMount,
+        element(document, 'h3', 'Дополнительные проекты'));
+    }
+    const legacySpec = {...spec, fields: spec.fields.filter(([key]) => key !== 'url')};
+    const legacyRows = existing.map(value => addRow(legacySpec, legacyMount, value, true));
     const before = read(doc, spec);
     let rows = before.map(value => addRow(spec, mount, value));
     const add = element(document, 'button', 'Добавить ' + spec.one);
@@ -180,7 +196,7 @@ export function mountCollections(doc, nav, container) {
     };
     section.append(mount, add);
     container.append(section);
-    return {spec, before, read: () => rows.filter(item => item.row.isConnected).map(item => item.get())};
+    return {spec, before, existing, readLegacy:() => legacyRows.map(item=>item.get()), read: () => rows.filter(item => item.row.isConnected).map(item => item.get())};
   });
 }
 
@@ -243,7 +259,27 @@ function summary(values) {
 export function applyCollections(doc, editors, changes) {
   const uploads = [];
   let changed = false;
-  for (const {spec, before, read} of editors) {
+  for (const {spec, before, read, existing, readLegacy} of editors) {
+    if (existing.length) {
+      const records = readLegacy();
+      const cards = Array.from(doc.querySelectorAll('#portfolio .mosaic .case'));
+      records.forEach(({values, upload}, index) => {
+        const old = existing[index];
+        const fields = ['title', 'kind', 'text', 'image'];
+        if (!fields.some(key => old[key] !== values[key])) return;
+        changed = true;
+        const card = cards[index];
+        card.querySelector('h3').textContent = values.title;
+        card.querySelector('.project-status').textContent = values.kind;
+        card.querySelector('p:last-child').textContent = values.text;
+        if (upload) {
+          card.querySelector('img').setAttribute('src', values.image);
+          uploads.push(upload);
+        }
+        changes.push({group: spec.title, label: old.title, before: summary([{...old,image:''}]),
+          value: summary([{...values,image:''}]) + (upload ? ' · Новый скриншот' : '')});
+      });
+    }
     const result = read();
     const after = result.map(item => item.values);
     if (JSON.stringify(before) === JSON.stringify(after)) continue;

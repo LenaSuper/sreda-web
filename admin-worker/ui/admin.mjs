@@ -52,6 +52,19 @@ const groups = [
       field('Что поможет оценить проект', [page('main > ul + h2 + p')], {long: true})
     ]];
   }),
+  ['Услуги для действующего сайта', [
+    ...['SEO-продвижение', 'Ведение сайта', 'Редизайн сайта', 'Генерация контента'].flatMap((title, index) => {
+      const card = '#site-services .service-menu article:nth-child(' + (index + 1) + ')';
+      return [
+        field(title + ' · название', [
+          onHome(card + ' h3'), onHome(card + ' [data-service]', 'data-service'),
+          onHome('#brief select[name="format"] option:nth-child(' + (index + 5) + ')')
+        ], {max: 100}),
+        field(title + ' · описание', [onHome(card + ' > p')], {long: true}),
+        field(title + ' · цена от, ₽', [onHome(card + ' .price')], {serviceRate: card + ' [data-rate]'})
+      ];
+    })
+  ]],
   ['Контакты и форма', [
     field('Email для заявок', [
       onHome('footer a[href^="mailto:"]'), 
@@ -90,7 +103,7 @@ function readValue(docs, spec) {
   const {path, selector, attribute} = spec.bindings[0];
   const element = node(docs[path], selector);
   const value = attribute ? element.getAttribute(attribute) : element.textContent.trim();
-  return spec.price ? value.replace(/[^0-9]/g, '') : value;
+  return spec.price || spec.serviceRate ? value.replace(/[^0-9]/g, '') : value;
 }
 
 function changePrice(doc, key, amount) {
@@ -119,7 +132,7 @@ function buildChanges(inputValues, editors) {
   for (const {spec, value, group, before} of inputValues) {
     if (value === before) continue;
     if (spec.email && !/^[A-Za-z0-9._+%-]+@[A-Za-z0-9.-]+$/.test(value)) throw new Error('Проверьте адрес email.');
-    if (spec.price && !/^[1-9][0-9]{0,8}$/.test(value)) throw new Error('Введите цену целым числом.');
+    if ((spec.price || spec.serviceRate) && !/^[1-9][0-9]{0,8}$/.test(value)) throw new Error('Введите цену целым числом.');
     changes.push({group, label: spec.label, before, value});
     for (const {path, selector, attribute} of spec.bindings) {
       const element = node(docs[path], selector);
@@ -127,7 +140,7 @@ function buildChanges(inputValues, editors) {
         element.setAttribute('href', 'mailto:' + value);
         if (!attribute) element.textContent = value;
       } else if (attribute) element.setAttribute(attribute, value);
-      else element.textContent = spec.price ? 'от ' + rubles(value) + ' ₽' : value;
+      else element.textContent = spec.price || spec.serviceRate ? 'от ' + rubles(value) + ' ₽' : value;
       modified.add(path);
     }
     if (spec.email) {
@@ -136,6 +149,12 @@ function buildChanges(inputValues, editors) {
       mainScript.textContent = mainScript.textContent.replace(before, () => value);
     }
     if (spec.price) prices.push({spec, value});
+    if (spec.serviceRate) {
+      const action = node(docs[home], spec.serviceRate);
+      const old = action.getAttribute('data-rate');
+      if (!old.includes(' / ')) throw new Error('В услуге не найден период оплаты.');
+      action.setAttribute('data-rate', 'от ' + rubles(value) + ' ₽' + old.slice(old.indexOf(' / ')));
+    }
   }
   for (const {spec, value} of prices) {
       changePrice(docs[home], spec.price, value);
@@ -143,6 +162,8 @@ function buildChanges(inputValues, editors) {
       const description = node(page, 'meta[name=description]');
       description.content = description.content.replace(/Стоимость от [\d\s\u00a0\u202f]+ ₽/, 'Стоимость от ' + rubles(value) + ' ₽');
   }
+  const formats = Array.from(docs[home].querySelectorAll('#brief select[name="format"] option'), option => option.value.trim().toLowerCase());
+  if (new Set(formats).size !== formats.length) throw new Error('Названия услуг в форме заявки должны различаться.');
   const collectionChanges = applyCollections(docs[home], editors, changes);
   if (collectionChanges.changed) modified.add(home);
   const files = Array.from(modified, path => ({
@@ -176,7 +197,7 @@ function render() {
       label.textContent = spec.label;
       input.required = true;
       input.maxLength = spec.max || 650;
-      if (spec.price) {
+      if (spec.price || spec.serviceRate) {
         input.inputMode = 'numeric';
         input.pattern = '[1-9][0-9]{0,8}';
       }
