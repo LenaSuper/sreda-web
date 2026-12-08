@@ -7,6 +7,7 @@ const files = new Set([
   'sait-kompanii/index.html', 'internet-magazin/index.html'
 ]);
 const assets = new Set(['/editor.html', '/admin.mjs', '/admin.css', '/collections.mjs', '/account.mjs']);
+const cmsIcons = new Set(["/cms/brand.svg","/cms/overview.svg","/cms/pages.svg","/cms/projects.svg","/cms/reviews.svg","/cms/users.svg","/cms/settings.svg"]);
 const names = /^(?!owner$)[a-z0-9][a-z0-9._-]{2,39}$/;
 const sha = /^[a-f0-9]{40}$/;
 const responseHeaders = {
@@ -351,7 +352,7 @@ export default {
       if (method === 'POST' && path === '/api/publish') {
         return user.edit && user.publish ? await publish(env,request) : fail(403,'У вашей роли нет права публикации.');
       }
-      if (method === 'GET' && (path === '/' || assets.has(path))) return serve(path === '/' ? '/editor.html' : path);
+      if (method === 'GET' && (path === '/' || assets.has(path) || cmsIcons.has(path))) return serve(path === '/' ? '/editor.html' : path);
       return fail(404,'Страница не найдена.');
     } catch (error) {
       if (error.configToken) return fail(503,'В GITHUB_TOKEN нужен Fine-grained ключ GitHub, начинающийся с github_pat_.');

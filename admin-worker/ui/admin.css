@@ -45,3 +45,55 @@ dialog::backdrop { background: #22211faa }
 .account-form { border:1px solid #dfddd3; border-radius:12px; padding:12px; margin:0 0 12px }
 .account-form input[type=checkbox] { width:auto; margin:0 8px }
 #account form label { margin: 8px 0 }
+
+.cms { --yellow:#ffda24; --line:#e7e7e7; display:grid; grid-template-columns:clamp(215px,22vw,375px) minmax(0,1fr); gap:clamp(20px,3vw,48px); min-height:100vh; padding:14px clamp(14px,2.4vw,36px) 28px 14px; background:#fff; color:#1c1c1c; font-family:Arial,sans-serif }
+.cms [hidden] { display:none !important }
+.cms-sidebar { position:sticky; top:14px; display:flex; flex-direction:column; align-self:start; min-height:calc(100dvh - 28px); padding:28px 18px 22px; border:1px solid #d5d5d5; border-radius:28px; background:linear-gradient(90deg,#696969,#7a7a7a 58%,#999); color:#fff }
+.cms-brand,.cms-nav a,.cms-links a { display:flex; align-items:center; gap:12px; text-decoration:none }
+.cms-brand { padding:8px 14px; font-size:clamp(16px,1.5vw,25px); letter-spacing:.025em }
+.cms-brand img { width:42px; height:42px }
+.cms img { flex:none; object-fit:contain }
+.cms-nav { display:grid; gap:7px; margin:34px 0 }
+.cms-nav a { min-height:46px; border:0; border-radius:14px; padding:8px 14px; transition:background 160ms ease,color 160ms ease,transform 160ms ease }
+.cms-nav a:hover { background:#ffffff31; transform:translateX(2px) }
+.cms-nav a[aria-current] { background:linear-gradient(90deg,#ffffff82,#fff 82%); color:#1c1c1c; font-weight:700 }
+.cms-site { margin-top:auto; padding:10px 14px; text-decoration:none }
+.cms main { width:100%; min-width:0; margin:0; padding-bottom:40px }
+.cms-header { justify-content:flex-end; padding:10px 0 30px; background:transparent; color:inherit }
+.cms-header a { padding:9px 14px; border:1px solid var(--line); border-radius:12px; text-decoration:none }
+.cms h1 { margin:0 0 8px; font-size:clamp(32px,3.8vw,48px); letter-spacing:-.03em }
+#cms-subtitle { margin:0 0 26px; color:#666b7d }
+#cms-overview { display:grid; grid-template-columns:minmax(0,2fr) minmax(0,1fr); gap:16px }
+.cms section { margin-bottom:14px; border:1px solid var(--line); border-radius:16px; padding:clamp(15px,2.1vw,26px) }
+.cms h2 { font-size:20px }
+.cms-links { display:grid; gap:7px }
+.cms-links a { min-height:40px; padding:8px 12px; border:1px solid var(--line); border-radius:8px; transition:background 160ms ease }
+.cms-links a:hover { background:#fff4b9 }
+.cms-links a.cms-primary,.cms button:not(.secondary) { background:var(--yellow); border-color:var(--yellow) }
+.cms button { border-radius:10px; transition:filter 160ms ease,transform 160ms ease }
+.cms button:not(:disabled):hover { filter:brightness(.96) }
+.cms button:not(:disabled):active { transform:scale(.98) }
+.cms :is(input,textarea,select) { border-color:#c8c8d0 }
+.cms #sections { gap:6px; margin:0 0 14px }
+.cms #sections a { border-radius:9px }
+.cms #fields > section { scroll-margin-top:16px }
+.cms #status:empty { display:none }
+.cms #account summary { margin:10px 0 }
+.cms :is(#cms-overview,#account details,#fields > section,dialog[open]) { animation:cms-enter 210ms cubic-bezier(.2,.7,.2,1) both }
+@keyframes cms-enter { from { opacity:0; transform:translateY(7px) } to { opacity:1; transform:translateY(0) } }
+@media (max-width:760px) {
+  .cms { display:block; padding:0 14px 16px }
+  .cms-sidebar { z-index:2; top:0; min-height:0; padding:9px 12px; margin:0 -14px; border:0; border-radius:0 0 17px 17px }
+  .cms-brand { padding:4px 0; font-size:16px }
+  .cms-brand img { width:29px; height:29px }
+  .cms-nav { display:flex; flex-wrap:nowrap; margin:5px 0 0; overflow-x:auto; padding:4px }
+  .cms-nav a { flex:none; min-height:40px; gap:6px; padding:4px 9px; font-size:14px }
+  .cms-nav a img { width:18px; height:18px }
+  .cms-site { position:absolute; top:8px; right:10px; font-size:14px }
+  .cms-header { padding:10px 0 }
+  #cms-overview { grid-template-columns:1fr; gap:0 }
+  .cms #fields > section { scroll-margin-top:120px }
+}
+@media (prefers-reduced-motion:reduce) {
+  .cms *, .cms *::backdrop { animation:none !important; transition:none !important }
+}

@@ -4,16 +4,40 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="admin.css?v=collections">
-  <script type="module" src="admin.mjs?v=edit-existing"></script>
+  <link rel="stylesheet" href="admin.css?v=cms">
+  <script type="module" src="admin.mjs?v=cms"></script>
   <title>Редактор сайта СРЕДА</title>
 </head>
-<body>
-  <header><a class="brand" href="https://sreda-web.ru/">СРЕДА<span>°</span></a><a href="https://sreda-web.ru/">Открыть сайт ↗</a></header>
+<body class="cms">
+  <aside class="cms-sidebar">
+    <a class="brand cms-brand" href="#overview"><img src="/cms/brand.svg" alt="" width="24" height="24"> СРЕДА CMS</a>
+    <nav class="cms-nav" aria-label="Главное меню">
+      <a href="#overview" data-view="overview"><img src="/cms/overview.svg" alt="" width="24" height="24">Обзор</a>
+      <a href="#pages" data-view="pages"><img src="/cms/pages.svg" alt="" width="24" height="24">Страницы</a>
+      <a href="#edit-projects" data-view="edit-projects"><img src="/cms/projects.svg" alt="" width="24" height="24">Кейсы</a>
+      <a href="#edit-reviews" data-view="edit-reviews"><img src="/cms/reviews.svg" alt="" width="24" height="24">Отзывы</a>
+      <a href="#users" data-view="users" hidden><img src="/cms/users.svg" alt="" width="24" height="24">Пользователи</a>
+      <a href="#settings" data-view="settings"><img src="/cms/settings.svg" alt="" width="24" height="24">Настройки</a>
+    </nav>
+    <a class="cms-site" href="https://sreda-web.ru/" target="_blank" rel="noopener">Перейти на сайт ↗</a>
+  </aside>
   <main>
-    <h1>Редактор сайта</h1>
-    <p>Измените нужные поля, проверьте сводку и опубликуйте правки.</p>
-    <section id="account"><p id="identity"></p><button id="logout" type="button" class="secondary">Выйти</button></section>
+    <header class="cms-header"><a id="profile-link" href="#settings">Аккаунт</a></header>
+    <h1 id="cms-title">Обзор</h1>
+    <p id="cms-subtitle">Управляйте контентом, пользователями и настройками сайта</p>
+    <div id="cms-overview">
+      <section><h2>Контент сайта</h2><div class="cms-links">
+        <a href="#pages"><img src="/cms/pages.svg" alt="" width="24" height="24">Страницы</a>
+        <a href="#edit-projects"><img src="/cms/projects.svg" alt="" width="24" height="24">Кейсы</a>
+        <a href="#edit-reviews"><img src="/cms/reviews.svg" alt="" width="24" height="24">Отзывы</a>
+      </div></section>
+      <section><h2>Быстрые действия</h2><div class="cms-links">
+        <a class="cms-primary" href="#section-0">Редактировать главную</a>
+        <a href="#edit-projects">Управлять кейсами</a>
+        <a href="#edit-reviews">Управлять отзывами</a>
+      </div></section>
+    </div>
+    <section id="account" hidden><p id="identity"></p><button id="logout" type="button" class="secondary">Выйти</button></section>
     <p id="status" role="status" aria-live="polite">Загружаем страницы…</p>
     <form id="editor" hidden>
       <nav id="sections" aria-label="Разделы редактора"></nav>
