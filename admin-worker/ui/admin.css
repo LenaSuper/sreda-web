@@ -1,0 +1,47 @@
+:root {
+  font: 16px/1.5 system-ui, sans-serif;
+  color: #24231f;
+  background: #f5f4ee;
+  color-scheme: light;
+}
+* { box-sizing: border-box }
+body { margin: 0 }
+header { display: flex; justify-content: space-between; align-items: center; padding: 18px max(20px, calc((100% - 1040px) / 2)); background: #22211f; color: white; gap: 20px }
+a { color: inherit; text-underline-offset: 4px }
+.brand { font-weight: 850; letter-spacing: .08em; text-decoration: none }
+.brand span { color: #ffda19 }
+main { width: min(100% - 36px, 1040px); margin: 36px auto 80px }
+h1 { font-size: clamp(32px, 7vw, 64px); line-height: 1; margin: 0 0 14px; letter-spacing: -.05em }
+h2 { line-height: 1.15; margin-top: 0 }
+nav { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 }
+nav a { display: inline-block; padding: 7px 12px; border: 1px solid #d5d2c7; border-radius: 20px; text-decoration: none }
+section { padding: clamp(16px, 4vw, 28px); margin-bottom: 16px; background: white; border: 1px solid #dfddd3; border-radius: 18px }
+.field { margin-bottom: 14px }
+label { display: block; font-weight: 650; margin-bottom: 5px }
+input, textarea { font: inherit; width: 100%; padding: 10px 12px; border: 1px solid #aaa79c; border-radius: 9px; color: inherit; background: white }
+textarea { min-height: 84px; resize: vertical }
+button { min-height: 44px; padding: 10px 18px; border: 1px solid #22211f; border-radius: 26px; background: #ffda19; color: #22211f; font: inherit; font-weight: 700; cursor: pointer }
+button:disabled { opacity: .6; cursor: wait }
+button.secondary { background: white }
+.actions { display: flex; justify-content: end; gap: 8px; flex-wrap: wrap }
+dialog { width: min(650px, 100% - 24px); max-height: 90dvh; padding: 22px; border: 1px solid #d5d2c7; border-radius: 20px; color: inherit }
+dialog::backdrop { background: #22211faa }
+.hint { color: #59564a; font-size: .9rem }
+#status, #publish-status { min-height: 1.5em }
+#diff { max-height: 32vh; overflow: auto; overflow-wrap: anywhere }
+#diff p { border-bottom: 1px solid #dfddd3; padding-bottom: 10px }
+#diff del { color: #6b423d }
+#diff ins { color: #2f5e34; text-decoration: none }
+:focus-visible { outline: 3px solid #5679a6; outline-offset: 3px }
+
+.collection-row { border: 1px solid #dfddd3; border-radius: 12px; margin: 0 0 16px; padding: 14px; min-width: 0 }
+.collection-row :is(input,textarea,select) { display: block; margin: 4px 0 12px }
+.collection-row select { max-width: 100%; padding: 8px; font: inherit }
+.collection-preview { display: block; width: min(100%, 260px); height: auto; margin: 10px 0 }
+.collection-preview[hidden] {display:none}
+#diff :is(del,ins) {white-space:pre-line}
+
+#account summary { cursor:pointer; padding: 8px 0; font-weight:650 }
+.account-form { border:1px solid #dfddd3; border-radius:12px; padding:12px; margin:0 0 12px }
+.account-form input[type=checkbox] { width:auto; margin:0 8px }
+#account form label { margin: 8px 0 }

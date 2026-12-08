@@ -1,0 +1,242 @@
+const ttl = 8 * 60 * 60;
+const cookie = '__Host-sreda-admin';
+const encoder = new TextEncoder();
+const repo = 'https://api.github.com/repos/LenaSuper/sreda-web';
+const files = new Set([
+  'index.html', 'lending-pod-klyuch/index.html',
+  'sait-kompanii/index.html', 'internet-magazin/index.html'
+]);
+const assets = new Set(['/editor.html', '/admin.mjs', '/admin.css', '/collections.mjs', '/account.mjs']);
+const names = /^(?!owner$)[a-z0-9][a-z0-9._-]{2,39}$/;
+const sha = /^[a-f0-9]{40}$/;
+const responseHeaders = {
+  'Cache-Control': 'no-store',
+  'X-Robots-Tag': 'noindex, nofollow',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Content-Security-Policy': "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://sreda-web.ru; connect-src 'self' https://api.github.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'",
+  'X-Frame-Options': 'DENY'
+};
+
+function json(value, status = 200, extra = {}) {
+  return Response.json(value, {status, headers: {...responseHeaders, ...extra}});
+}
+function fail(status, message) { return json({error: message}, status); }
+function secure(response) {
+  const headers = new Headers(response.headers);
+  for (const [k,v] of Object.entries(responseHeaders)) headers.set(k,v);
+  return new Response(response.body, {status: response.status, headers});
+}
+function cookieValue(value, age) {
+  return cookie + '=' + value + '; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=' + age;
+}
+function hex(bytes) { return Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join(''); }
+function random() { return hex(crypto.getRandomValues(new Uint8Array(32))); }
+async function digest(value) { return hex(await crypto.subtle.digest('SHA-256', encoder.encode(value))); }
+function same(a, b) {
+  if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+async function hashPassword(password, salt, pepper) {
+  const key = await crypto.subtle.importKey('raw', encoder.encode(pepper + '\0' + password), 'PBKDF2', false, ['deriveBits']);
+  return hex(await crypto.subtle.deriveBits({name:'PBKDF2', hash:'SHA-256', salt:encoder.encode(salt), iterations:100000}, key, 256));
+}
+function validPassword(password) {
+  return typeof password === 'string' && password.length >= 14 && password.length <= 160;
+}
+function statement(env, sql, ...args) { return env.DB.prepare(sql).bind(...args); }
+async function session(request, env) {
+  const candidate = request.headers.get('Cookie')?.split(';').map(x => x.trim())
+    .find(x => x.startsWith(cookie + '='))?.slice(cookie.length + 1);
+  if (!candidate || !/^[a-f0-9]{64}$/.test(candidate)) return null;
+  const tokenHash = await digest(candidate);
+  const user = await statement(env, `SELECT u.username, u.role,
+      CASE WHEN u.role='owner' THEN 1 ELSE r.edit END AS edit,
+      CASE WHEN u.role='owner' THEN 1 ELSE r.publish END AS publish
+    FROM sessions s JOIN users u ON u.username=s.username LEFT JOIN roles r ON r.name=u.role
+    WHERE s.token_hash=? AND s.expires>? AND u.enabled=1`, tokenHash, Date.now()).first();
+  return user && {user, tokenHash};
+}
+async function includeSession(env, user) {
+  const value = random();
+  const hash = await digest(value);
+  // A concurrent password reset or disable must not create an authenticated session.
+  const result = await statement(env, `INSERT INTO sessions
+    SELECT ?,username,? FROM users WHERE username=? AND password_hash=? AND enabled=1`,
+    hash, Date.now() + ttl * 1000, user.username, user.password_hash).run();
+  if (!result.meta.changes) return fail(401, 'Войдите снова.');
+  return json({ok:true}, 200, {'Set-Cookie':cookieValue(value, ttl)});
+}
+async function body(request, max) {
+  if (!request.headers.get('Content-Type')?.toLowerCase().startsWith('application/json')) return null;
+  const reader = request.body?.getReader();
+  if (!reader) return null;
+  const decode = new TextDecoder('utf-8', {fatal:true});
+  try {
+    let count = 0;
+    let text = '';
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      count += value.byteLength;
+      if (count > max) { await reader.cancel(); return null; }
+      text += decode.decode(value, {stream:true});
+    }
+    const value = JSON.parse(text + decode.decode());
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+  } catch { return null; }
+}
+async function limit(env, bucket, threshold) {
+  const now = Date.now();
+  const entry = await statement(env, `INSERT INTO login_limits VALUES (?,1,?)
+    ON CONFLICT(bucket) DO UPDATE SET attempts=CASE WHEN expires<=? THEN 1 ELSE attempts+1 END,
+    expires=CASE WHEN expires<=? THEN excluded.expires ELSE expires END RETURNING attempts`,
+    bucket, now + 15*60000, now, now).first();
+  return entry.attempts <= threshold;
+}
+async function login(request, env, context, setup) {
+  const ip = await digest(request.headers.get('CF-Connecting-IP') || 'local');
+  if (!await limit(env, 'ip:' + ip, 30)) return fail(429, 'Слишком много попыток. Попробуйте через 15 минут.');
+  if (Math.random() < 0.1) context.waitUntil(env.DB.batch([
+    statement(env, 'DELETE FROM login_limits WHERE expires<=?', Date.now()),
+    statement(env, 'DELETE FROM sessions WHERE expires<=?', Date.now())
+  ]));
+  const input = await body(request, 4096);
+  if (!input || !validPassword(input.password)) return fail(400, 'Введите логин и пароль длиной от 14 до 160 символов.');
+  if (setup) {
+    if (!env.SETUP_KEY || env.SETUP_KEY.length < 32 || !same(await digest(input.key || ''), await digest(env.SETUP_KEY))) return fail(403, 'Неверный код настройки.');
+    const salt = random();
+    const password_hash = await hashPassword(input.password, salt, env.PASSWORD_PEPPER);
+    const result = await statement(env, "INSERT OR IGNORE INTO users (username,salt,password_hash,role) VALUES ('owner',?,?,'owner')", salt, password_hash).run();
+    if (!result.meta.changes) return fail(409, 'Аккаунт владельца уже создан.');
+    return includeSession(env, {username:'owner', password_hash});
+  }
+  const username = typeof input.username === 'string' ? input.username.trim().toLowerCase() : '';
+  if (username !== 'owner' && !names.test(username)) return fail(401, 'Неверный логин или пароль.');
+  if (!await limit(env, 'user:' + username, 12)) return fail(429, 'Слишком много попыток. Попробуйте через 15 минут.');
+  const user = await statement(env, 'SELECT * FROM users WHERE username=?', username).first();
+  const candidate = await hashPassword(input.password, user?.salt || '0'.repeat(64), env.PASSWORD_PEPPER);
+  if (!user || !user.enabled || !same(candidate, user.password_hash)) return fail(401, 'Неверный логин или пароль.');
+  await statement(env, 'DELETE FROM login_limits WHERE bucket=?', 'user:' + username).run();
+  return includeSession(env, user);
+}
+async function staff(env, request, route) {
+  if (request.method === 'GET') {
+    const users = await statement(env, 'SELECT username, role, enabled FROM users ORDER BY username').all();
+    const roles = await statement(env, 'SELECT name, edit, publish FROM roles ORDER BY name').all();
+    return json({users:users.results, roles:roles.results});
+  }
+  const input = await body(request, 8192);
+  if (!input) return fail(400, 'Проверьте поля.');
+  if (route === '/api/roles') {
+    if (!['editor','viewer'].includes(input.role) || typeof input.edit !== 'boolean'
+      || typeof input.publish !== 'boolean' || (input.publish && !input.edit)) return fail(400,'Проверьте разрешения роли.');
+    await statement(env, 'UPDATE roles SET edit=?,publish=? WHERE name=?', +input.edit, +input.publish, input.role).run();
+    return json({ok:true});
+  }
+  const username = typeof input.username === 'string' ? input.username.trim().toLowerCase() : '';
+  if (!names.test(username) || !['editor','viewer'].includes(input.role) || typeof input.enabled !== 'boolean') return fail(400, 'Логин должен содержать 3–40 латинских букв, цифр или знаков ._-');
+  const current = await statement(env,'SELECT 1 FROM users WHERE username=?',username).first();
+  if (input.create && current) return fail(409,'Логин уже занят.');
+  if (!input.create && !current) return fail(404,'Пользователь не найден.');
+  if (input.create || input.password) {
+    if (!validPassword(input.password)) return fail(400,'Пароль должен содержать от 14 до 160 символов.');
+    const salt = random();
+    const hash = await hashPassword(input.password, salt, env.PASSWORD_PEPPER);
+    if (input.create) await statement(env, 'INSERT INTO users VALUES (?,?,?,?,?)', username, salt, hash, input.role, +input.enabled).run();
+    else await env.DB.batch([
+      statement(env, 'UPDATE users SET salt=?,password_hash=?,role=?,enabled=? WHERE username=?', salt,hash,input.role,+input.enabled,username),
+      statement(env, 'DELETE FROM sessions WHERE username=?',username)
+    ]);
+  } else {
+    await env.DB.batch([
+      statement(env, 'UPDATE users SET role=?,enabled=? WHERE username=?',input.role,+input.enabled,username),
+      statement(env, 'DELETE FROM sessions WHERE username=? AND ?=0',username,+input.enabled)
+    ]);
+  }
+  return json({ok:true});
+}
+async function publish(env, request) {
+  const input = await body(request, 8*1024*1024);
+  if (!input || !sha.test(input.head) || !Array.isArray(input.files) || input.files.length < 1 ||
+    input.files.length > files.size || new Set(input.files.map(x=>x?.path)).size !== input.files.length ||
+    !input.files.every(x=>x && files.has(x.path) && typeof x.content === 'string' && x.content.length < 800000) ||
+    !Array.isArray(input.uploads) || input.uploads.length > 12 || !input.uploads.every(x=>x &&
+      /^assets\/portfolio\/[a-f0-9-]{36}\.jpg$/.test(x.path) && typeof x.data === 'string' && x.data.length < 900000 &&
+      /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(x.data))) return fail(400,'Проверьте размер и формат изменений. За раз можно загрузить до 12 изображений.');
+  if (!env.GITHUB_TOKEN) return fail(503,'Администратор ещё не подключил публикацию.');
+  const gh = async (path, method='GET', value) => {
+    const response = await fetch(repo+path, {method, redirect:'error', headers:{
+      Authorization:'Bearer '+env.GITHUB_TOKEN, 'User-Agent':'SREDA Admin', Accept:'application/vnd.github+json',
+      'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'
+    }, body:value ? JSON.stringify(value) : undefined});
+    if (!response.ok) throw new Error('GitHub API ' + response.status);
+    return response.json();
+  };
+  const branch = await gh('/git/ref/heads/main');
+  if (branch.object.sha !== input.head) return fail(409,'Сайт уже изменился. Скопируйте правки и перезагрузите редактор.');
+  const base = await gh('/git/commits/'+input.head);
+  const tree = input.files.map(({path,content})=>({path,content,mode:'100644',type:'blob'}));
+  for (const upload of input.uploads) {
+    const blob = await gh('/git/blobs','POST',{encoding:'base64',content:upload.data.split(',')[1]});
+    tree.push({path:upload.path,sha:blob.sha,mode:'100644',type:'blob'});
+  }
+  const next = await gh('/git/trees','POST',{base_tree:base.tree.sha,tree});
+  const commit = await gh('/git/commits','POST',{message:'Обновление сайта из редактора СРЕДА',tree:next.sha,parents:[input.head]});
+  await gh('/git/refs/heads/main','PATCH',{sha:commit.sha,force:false});
+  return json({ok:true, commit:commit.sha});
+}
+
+export default {
+  async fetch(request, env, context) {
+    const url = new URL(request.url);
+    const path = url.pathname;
+    const method = request.method;
+    try {
+      if (!env.PASSWORD_PEPPER || env.PASSWORD_PEPPER.length < 32) return fail(503,'Админка ещё не настроена.');
+      if (method !== 'GET' && (method !== 'POST' || request.headers.get('Origin') !== url.origin)) return fail(403,'Запрос отклонён.');
+      const serve = asset => env.ASSETS.fetch(new Request(new URL(asset, url), {headers:{Accept:'*/*'}})).then(secure);
+      if (method === 'GET' && ['/login.html','/login.mjs','/admin.css'].includes(path)) return serve(path);
+      if (method === 'GET' && path === '/api/setup-status') return json({
+        setup:!!env.SETUP_KEY && !await statement(env,"SELECT 1 FROM users WHERE username='owner'").first()
+      });
+      if (method === 'POST' && ['/api/login','/api/setup'].includes(path)) return await login(request,env,context,path==='/api/setup');
+      const current = await session(request,env);
+      if (!current) {
+        if (method === 'GET' && ['/', '/editor.html'].includes(path)) return new Response(null,{status:303,headers:{...responseHeaders,Location:'/login.html'}});
+        return fail(401,'Войдите в админку.');
+      }
+      const {user, tokenHash} = current;
+      if (method === 'GET' && path === '/api/me') return json(user);
+      if (method === 'POST' && path === '/api/logout') {
+        await statement(env,'DELETE FROM sessions WHERE token_hash=?',tokenHash).run();
+        return json({ok:true},200,{'Set-Cookie':cookieValue('',0)});
+      }
+      if (method === 'POST' && path === '/api/password') {
+        const input = await body(request,4096);
+        if (!input || !validPassword(input.current) || !validPassword(input.password)) return fail(400,'Проверьте пароль. Минимум 14 символов.');
+        const account = await statement(env,'SELECT * FROM users WHERE username=?',user.username).first();
+        const old = await hashPassword(input.current,account.salt,env.PASSWORD_PEPPER);
+        if (!same(old,account.password_hash)) return fail(403,'Текущий пароль неверен.');
+        const salt = random();
+        const next = await hashPassword(input.password,salt,env.PASSWORD_PEPPER);
+        const result = await env.DB.batch([
+          statement(env,'UPDATE users SET salt=?,password_hash=? WHERE username=? AND password_hash=?',salt,next,user.username,old),
+          statement(env,'DELETE FROM sessions WHERE username=? AND EXISTS (SELECT 1 FROM users WHERE username=? AND password_hash=?)',user.username,user.username,next)
+        ]);
+        if (!result[0].meta.changes) return fail(409,'Пароль уже изменился. Войдите снова.');
+        return json({ok:true},200,{'Set-Cookie':cookieValue('',0)});
+      }
+      if ((path === '/api/users' && (method === 'GET' || method === 'POST')) || (path === '/api/roles' && method === 'POST')) {
+        return user.role === 'owner' ? await staff(env,request,path) : fail(403,'Этот раздел доступен владельцу.');
+      }
+      if (method === 'POST' && path === '/api/publish') {
+        return user.edit && user.publish ? await publish(env,request) : fail(403,'У вашей роли нет права публикации.');
+      }
+      if (method === 'GET' && (path === '/' || assets.has(path))) return serve(path === '/' ? '/editor.html' : path);
+      return fail(404,'Страница не найдена.');
+    } catch { return fail(500,'Не удалось выполнить запрос. Попробуйте ещё раз.'); }
+  }
+};

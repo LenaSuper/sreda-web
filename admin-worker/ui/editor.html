@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <link rel="stylesheet" href="admin.css?v=collections">
+  <script type="module" src="admin.mjs?v=collections"></script>
+  <title>Редактор сайта СРЕДА</title>
+</head>
+<body>
+  <header><a class="brand" href="https://sreda-web.ru/">СРЕДА<span>°</span></a><a href="https://sreda-web.ru/">Открыть сайт ↗</a></header>
+  <main>
+    <h1>Редактор сайта</h1>
+    <p>Измените нужные поля, проверьте сводку и опубликуйте правки.</p>
+    <section id="account"><p id="identity"></p><button id="logout" type="button" class="secondary">Выйти</button></section>
+    <p id="status" role="status" aria-live="polite">Загружаем страницы…</p>
+    <form id="editor" hidden>
+      <nav id="sections" aria-label="Разделы редактора"></nav>
+      <div id="fields"></div>
+      <div class="actions"><button type="submit">Проверить изменения</button></div>
+    </form>
+    <dialog id="review" aria-labelledby="review-title">
+      <h2 id="review-title">Проверка изменений</h2>
+      <div id="diff"></div>
+      <form id="publish">
+        <p id="publish-status" role="status" aria-live="polite"></p>
+        <div class="actions"><button type="button" class="secondary" id="back">Назад</button><button type="submit">Опубликовать на сайте</button></div>
+      </form>
+    </dialog>
+  </main>
+</body>
+</html>
