@@ -167,3 +167,15 @@
   color: #d0cec7;
   font: inherit;
 }
+
+.hero-actions {display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+.hero-actions > a:last-child {text-decoration:underline;text-underline-offset:4px}
+.service-detail {display:block;margin-top:12px;text-decoration:underline;text-underline-offset:4px}
+.service-page {font:16px/1.6 system-ui,sans-serif;background:#f8f7f3;color:#171713;margin:0}
+.service-page main,.service-page footer {max-width:780px;margin:auto;padding:28px 20px}
+.service-page h1 {font-size:clamp(34px,7vw,72px);line-height:1.04;margin:32px 0 16px}
+.service-page h2 {margin-top:32px}
+.service-page .service-price {font-size:24px;font-weight:700}
+.service-page .service-cta {display:inline-block;background:#ffda19;color:#171713;padding:13px 20px;border-radius:28px;font-weight:700;text-decoration:none}
+.service-page nav {display:flex;gap:12px 24px;flex-wrap:wrap}
+.service-page a {color:inherit}
