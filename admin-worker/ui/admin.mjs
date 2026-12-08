@@ -251,6 +251,7 @@ publishForm.onsubmit = async event => {
     await accountRequest('publish', {head:snapshot.head, files:pending.files, uploads:pending.uploads});
     committed = true;
     dialog.close();
+    void loadRecentChanges();
     await load();
     $('#status').textContent = 'Правки сохранены в GitHub. GitHub Pages обновит сайт после сборки.';
   } catch (error) {
@@ -408,6 +409,38 @@ function mountTraffic() {
   show();
 }
 
+async function loadRecentChanges() {
+  const status = $('#recent-status');
+  const list = $('#recent-changes');
+  status.textContent = 'Загружаем историю публикаций…';
+  try {
+    const {changes} = await accountRequest('recent-changes');
+    const format = new Intl.DateTimeFormat('ru-RU', {dateStyle:'medium', timeStyle:'short'});
+    list.replaceChildren(...changes.map(change => {
+      const row = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = 'https://github.com/LenaSuper/sreda-web/commit/' + change.sha;
+      link.textContent = change.title;
+      link.target = '_blank';
+      link.rel = 'noopener';
+      const time = document.createElement('time');
+      time.dateTime = change.date;
+      time.textContent = format.format(new Date(change.date));
+      row.append(link, time);
+      return row;
+    }));
+    status.textContent = changes.length ? '' : 'История публикаций пока пуста.';
+  } catch {
+    status.textContent = 'Не удалось загрузить историю публикаций.';
+    const retry = document.createElement('button');
+    retry.type = 'button';
+    retry.className = 'secondary';
+    retry.textContent = 'Повторить';
+    retry.onclick = loadRecentChanges;
+    status.append(' ', retry);
+  }
+}
+
 async function start() {
   activeUser = await accountRequest('me');
   $('#profile-link').textContent = ({owner:'Владелец',editor:'Редактор',viewer:'Наблюдатель'})[activeUser.role] || activeUser.username;
@@ -415,6 +448,7 @@ async function start() {
   await mountAccount(activeUser);
   updateView();
   if (activeUser.role === 'owner') mountTraffic();
+  void loadRecentChanges();
   await load();
 }
 start().catch(error => {

@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="admin.css?v=traffic-dates">
-  <script type="module" src="admin.mjs?v=traffic-dates"></script>
+  <link rel="stylesheet" href="admin.css?v=recent-changes">
+  <script type="module" src="admin.mjs?v=recent-changes"></script>
   <title>Редактор сайта СРЕДА</title>
 </head>
 <body class="cms">
@@ -26,6 +26,10 @@
     <h1 id="cms-title">Обзор</h1>
     <p id="cms-subtitle">Управляйте контентом, пользователями и настройками сайта</p>
     <div id="cms-overview">
+      <section aria-labelledby="recent-heading"><h2 id="recent-heading">Последние изменения</h2>
+        <p id="recent-status" role="status"></p>
+        <ul id="recent-changes" class="recent-changes"></ul>
+      </section>
       <section><h2>Контент сайта</h2><div class="cms-links">
         <a href="#pages"><img src="/cms/pages.svg" alt="" width="24" height="24">Страницы</a>
         <a href="#edit-projects"><img src="/cms/projects.svg" alt="" width="24" height="24">Кейсы</a>

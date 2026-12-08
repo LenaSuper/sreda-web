@@ -270,6 +270,17 @@ async function github(env, path, method='GET', value) {
     return response.json();
 }
 
+async function recentChanges(env) {
+  const commits = await github(env, '/commits?sha=main&per_page=6');
+  return json({changes: commits.filter(item => sha.test(item.sha) &&
+    Number.isFinite(Date.parse(item.commit?.committer?.date)) &&
+    typeof item.commit?.message === 'string').map(item => ({
+      sha: item.sha,
+      title: item.commit.message.split('\n')[0].slice(0, 180),
+      date: item.commit.committer.date
+    }))});
+}
+
 function trafficDay(value) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return NaN;
   const time = Date.parse(value + 'T00:00:00Z');
@@ -383,6 +394,7 @@ export default {
       }
       const {user, tokenHash} = current;
       if (method === 'GET' && path === '/api/me') return json(user);
+      if (method === 'GET' && path === '/api/recent-changes') return await recentChanges(env);
       if (method === 'GET' && path === '/api/traffic') {
         return user.role === 'owner' ? await traffic(env, url.searchParams) : fail(403, 'Статистика доступна владельцу.');
       }
