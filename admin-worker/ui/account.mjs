@@ -58,10 +58,12 @@ export async function mountAccount(user) {
     location.replace('/login.html');
   });
   const password = make('details');
+  password.dataset.accountView = 'settings';
   password.append(make('summary','Сменить пароль'),passwordForm);
   panel.append(password,message);
   if (user.role !== 'owner') return;
   const details = make('details');
+  details.dataset.accountView = 'users';
   const content = make('div');
   details.append(make('summary','Пользователи и права доступа'),content);
   panel.append(details);
