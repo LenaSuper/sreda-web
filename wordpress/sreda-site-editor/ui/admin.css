@@ -1,0 +1,15 @@
+.sreda-editor {color:#22211f;max-width:920px}
+.sreda-editor section {background:#fff;border:1px solid #d5d2c7;padding:18px;margin-block:14px;border-radius:12px}
+.sreda-editor nav {display:flex;flex-wrap:wrap;gap:12px}
+.sreda-editor label {display:block;margin-block:12px 5px}
+.sreda-editor :is(input:not([type=checkbox]),textarea,select) {display:block;width:min(100%,680px);margin-top:5px}
+.sreda-editor textarea {min-height:84px}
+.sreda-editor .collection-row {border:1px solid #d5d2c7;padding:14px;margin:12px 0}
+.sreda-editor img {display:block;max-width:240px;height:auto}
+.sreda-editor img[hidden] {display:none}
+.sreda-editor button {margin:8px 8px 0 0;padding:7px 14px;cursor:pointer}
+.sreda-editor dialog {width:min(90vw,720px);max-height:85vh;border:1px solid #222;border-radius:12px}
+.sreda-editor dialog::backdrop {background:#2228}
+.sreda-editor #diff {max-height:48vh;overflow:auto;overflow-wrap:anywhere;white-space:pre-line}
+.sreda-editor ins {color:#245528}
+.sreda-editor del {color:#8f372f}
