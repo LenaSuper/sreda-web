@@ -165,15 +165,30 @@ async function github(env, path, method='GET', value) {
     error.configToken = true;
     throw error;
   }
-    const response = await fetch(repo+path, {method, redirect:'error', headers:{
-      Authorization:'Bearer '+token, 'User-Agent':'SREDA Admin', Accept:'application/vnd.github+json',
-      'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'
-    }, body:value ? JSON.stringify(value) : undefined}).catch(() => {
-      const error = new Error('GitHub unavailable');
-      error.githubStatus = 503;
-      error.githubStep = 'соединение с GitHub';
-      throw error;
-    });
+  const headers = {
+    Authorization: 'Bearer ' + token,
+    'User-Agent': 'SREDA Admin',
+    Accept: 'application/vnd.github+json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  const options = {method, headers, redirect: 'manual'};
+  if (value !== undefined) {
+    headers['Content-Type'] = 'application/json';
+    options.body = JSON.stringify(value);
+  }
+  let response;
+  try {
+    response = await fetch(repo + path, options);
+  } catch (cause) {
+    const error = new Error('GitHub unavailable');
+    error.githubStatus = 503;
+    const message = String(cause?.message || '');
+    const kind = /redirect/i.test(message) ? 'недопустимое перенаправление' :
+      /dns|resolve/i.test(message) ? 'ошибка DNS' :
+      /network|fetch|connect/i.test(message) ? 'сетевая ошибка' : 'ошибка среды выполнения';
+    error.githubStep = 'соединение с GitHub, ' + kind;
+    throw error;
+  }
     if (!response.ok) {
       const error = new Error('GitHub API ' + response.status);
       error.githubStatus = response.status;
