@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
-  <link rel="stylesheet" href="admin.css?v=traffic">
-  <script type="module" src="admin.mjs?v=traffic"></script>
+  <link rel="stylesheet" href="admin.css?v=traffic-dates">
+  <script type="module" src="admin.mjs?v=traffic-dates"></script>
   <title>Редактор сайта СРЕДА</title>
 </head>
 <body class="cms">
@@ -40,9 +40,14 @@
         <div class="traffic-header">
           <h2 id="traffic-heading">Посещаемость сайта</h2>
           <select id="traffic-period" aria-label="Период посещаемости">
-            <option value="7">7 дней</option><option value="30">30 дней</option>
+            <option value="7">7 полных дней</option><option value="30">30 полных дней</option><option value="custom">Выбрать даты</option>
           </select>
         </div>
+        <form id="traffic-dates" hidden>
+          <label>С <input type="date" name="from" required></label>
+          <label>По <input type="date" name="to" required></label>
+          <button type="submit">Показать</button>
+        </form>
         <p id="traffic-status" role="status"></p>
         <div id="traffic-chart"></div>
         <details id="traffic-details" hidden>

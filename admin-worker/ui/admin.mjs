@@ -318,7 +318,7 @@ function renderTraffic(points) {
   const graph = svg('svg', {viewBox:'0 0 640 190', 'aria-hidden':'true'});
   const max = Math.max(1, ...points.map(point => point.visits));
   const coords = points.map((point, index) => [
-    24 + index * 592 / (points.length - 1), 150 - 130 * point.visits / max
+    points.length === 1 ? 320 : 24 + index * 592 / (points.length - 1), 150 - 130 * point.visits / max
   ]);
   for (const y of [20, 85, 150]) {
     graph.append(svg('line', {x1:24, x2:616, y1:y, y2:y, class:'traffic-grid'}));
@@ -353,18 +353,25 @@ function renderTraffic(points) {
 function mountTraffic() {
   const period = $('#traffic-period');
   const status = $('#traffic-status');
-  const reports = new Map();
+  const dates = $('#traffic-dates');
+  const from = dates.elements.namedItem('from');
+  const to = dates.elements.namedItem('to');
+  const today = new Date();
+  const localDate = date => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map(part => String(part).padStart(2, '0')).join('-');
+  to.value = localDate(today);
+  today.setDate(today.getDate() - 6);
+  from.value = localDate(today);
   let request = 0;
   let previousPeriod;
   async function refresh() {
-    const days = period.value;
+    const custom = period.value === 'custom';
+    const query = new URLSearchParams(custom ? {from:from.value, to:to.value} : {days:period.value});
     const generation = ++request;
     $('#traffic-chart').replaceChildren();
     $('#traffic-details').hidden = true;
     status.textContent = 'Загружаем данные Метрики…';
     try {
-      const report = reports.get(days) || await accountRequest('traffic?days=' + days);
-      reports.set(days, report);
+      const report = await accountRequest('traffic?' + query);
       if (generation !== request) return;
       renderTraffic(report.points);
       const total = report.points.reduce((sum, point) => sum + point.visits, 0);
@@ -384,9 +391,18 @@ function mountTraffic() {
   function show() {
     if ($('#cms-overview').hidden || period.value === previousPeriod) return;
     previousPeriod = period.value;
+    dates.hidden = period.value !== 'custom';
+    if (!dates.hidden) {
+      ++request;
+      $('#traffic-chart').replaceChildren();
+      $('#traffic-details').hidden = true;
+      status.textContent = 'Выберите даты и нажмите «Показать».';
+      return;
+    }
     refresh();
   }
   $('#traffic').hidden = false;
+  dates.addEventListener('submit', event => { event.preventDefault(); refresh(); });
   period.addEventListener('change', show);
   window.addEventListener('hashchange', show);
   show();
