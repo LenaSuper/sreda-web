@@ -167,11 +167,18 @@ async function publish(env, request) {
       /^assets\/portfolio\/[a-f0-9-]{36}\.jpg$/.test(x.path) && typeof x.data === 'string' && x.data.length < 900000 &&
       /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(x.data))) return fail(400,'Проверьте размер и формат изменений. За раз можно загрузить до 12 изображений.');
   if (!env.GITHUB_TOKEN) return fail(503,'Администратор ещё не подключил публикацию.');
+  const token = env.GITHUB_TOKEN.trim();
+  if (!/^github_pat_[A-Za-z0-9_]+$/.test(token)) return fail(503,'В GITHUB_TOKEN нужен Fine-grained ключ GitHub, начинающийся с github_pat_.');
   const gh = async (path, method='GET', value) => {
     const response = await fetch(repo+path, {method, redirect:'error', headers:{
-      Authorization:'Bearer '+env.GITHUB_TOKEN, 'User-Agent':'SREDA Admin', Accept:'application/vnd.github+json',
+      Authorization:'Bearer '+token, 'User-Agent':'SREDA Admin', Accept:'application/vnd.github+json',
       'X-GitHub-Api-Version':'2022-11-28','Content-Type':'application/json'
-    }, body:value ? JSON.stringify(value) : undefined});
+    }, body:value ? JSON.stringify(value) : undefined}).catch(() => {
+      const error = new Error('GitHub unavailable');
+      error.githubStatus = 503;
+      error.githubStep = 'соединение с GitHub';
+      throw error;
+    });
     if (!response.ok) {
       const error = new Error('GitHub API ' + response.status);
       error.githubStatus = response.status;
