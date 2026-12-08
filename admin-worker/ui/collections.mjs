@@ -1,3 +1,24 @@
+const archivedReviews = [
+  {
+    "archiveId": "original-1",
+    "title": "Анна Морозова",
+    "context": "Основатель РеЖим",
+    "text": "Команда СРЕДЫ сделала не просто красивый сайт, а рабочий инструмент для привлечения клиентов."
+  },
+  {
+    "archiveId": "original-2",
+    "title": "Илья Кравцов",
+    "context": "Директор СтройГрупп",
+    "text": "Сайт получился современным, удобным и действительно приносит заявки. Рекомендую!"
+  },
+  {
+    "archiveId": "original-3",
+    "title": "Елена Соколова",
+    "context": "Маркетолог ГудВуд",
+    "text": "Учитывают все пожелания, предлагают сильные решения и всегда на связи. Работаем уже над вторым проектом."
+  }
+];
+
 const collections = [
   {id: 'projects', title: 'Проекты', one: 'проект', fields: [
     ['title', 'Название проекта', 110, true],
@@ -24,6 +45,7 @@ function read(doc, spec) {
       const field = card.querySelector('[data-content="' + key + '"]');
       return [key, key === 'url' ? field?.getAttribute('href') || '' : field?.textContent || ''];
     }));
+    if (spec.id === 'reviews' && card.dataset.archiveId) values.archiveId = card.dataset.archiveId;
     if (spec.id === 'projects') values.image = card.querySelector('img')?.getAttribute('src') || '';
     return values;
   });
@@ -151,6 +173,7 @@ function addRow(spec, mount, value = {}, legacy = false) {
       if (Object.hasOwn(values, 'url')) values.url = link(values.url);
       values.image = upload ? '/' + upload.path : image;
     }
+    if (value.archiveId) values.archiveId = value.archiveId;
     return {values, upload};
   }};
 }
@@ -195,6 +218,32 @@ export function mountCollections(doc, nav, container) {
       next.row.querySelector('input').focus();
     };
     section.append(mount, add);
+    if (spec.id === 'reviews') {
+      const archive = element(document, 'details');
+      archive.append(element(document, 'summary', 'Отзывы из старой версии сайта'),
+        element(document, 'p', 'Эти отзывы сняты с сайта. Если клиент разрешил публикацию, перенесите отзыв в редактор и проверьте текст.'));
+      for (const archived of archivedReviews) {
+        if (before.some(item => item.archiveId === archived.archiveId ||
+          (item.title === archived.title && item.text === archived.text))) continue;
+        const card = element(document, 'div');
+        card.className = 'collection-row';
+        card.append(element(document, 'strong', archived.title), element(document, 'p', archived.context),
+          element(document, 'blockquote', archived.text));
+        const restore = element(document, 'button', 'Перенести в редактор');
+        restore.type = 'button';
+        restore.className = 'secondary';
+        restore.onclick = () => {
+          if (rows.some(item => item.row.isConnected && item.archiveId === archived.archiveId)) return;
+          const next = addRow(spec, mount, archived);
+          next.archiveId = archived.archiveId;
+          rows.push(next);
+          next.row.querySelector('input').focus();
+        };
+        card.append(restore);
+        archive.append(card);
+      }
+      if (archive.childElementCount > 2) section.append(archive);
+    }
     container.append(section);
     return {spec, before, existing, readLegacy:() => legacyRows.map(item=>item.get()), read: () => rows.filter(item => item.row.isConnected).map(item => item.get())};
   });
@@ -222,6 +271,7 @@ function render(doc, spec, records) {
   for (const value of records) {
     const card = element(doc, 'article');
     card.className = 'content-card';
+    if (!projects && value.archiveId) card.dataset.archiveId = value.archiveId;
     if (projects && value.image) {
       const img = element(doc, 'img');
       img.src = value.image;
