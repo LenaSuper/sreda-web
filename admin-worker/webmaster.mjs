@@ -12,14 +12,15 @@ function day(value) {
 async function request(path, token) {
   const response = await fetch(origin + path, {
     headers: {Authorization: 'OAuth ' + token, Accept: 'application/json'},
-    redirect: 'error', signal: AbortSignal.timeout(10000)
+    redirect: 'manual', signal: AbortSignal.timeout(10000)
   });
-  const result = await response.json();
+  if (response.status >= 300 && response.status < 400) throw new Error('Вебмастер вернул неожиданное перенаправление.');
+  const result = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error('Вебмастер временно недоступен.');
-    if (response.status === 401 || response.status === 403 || result.error_code === 'HOST_NOT_VERIFIED') {
+    if (response.status === 401 || response.status === 403 || result?.error_code === 'HOST_NOT_VERIFIED') {
       error.message = 'Проверьте токен и права на HTTPS-сайт в Яндекс Вебмастере.';
-    } else if (['HOST_NOT_INDEXED', 'HOST_NOT_LOADED'].includes(result.error_code)) {
+    } else if (['HOST_NOT_INDEXED', 'HOST_NOT_LOADED'].includes(result?.error_code)) {
       error.message = 'Яндекс Вебмастер ещё не предоставил данные по сайту.';
     } else if (response.status === 429) {
       error.message = 'Достигнут лимит запросов Яндекс Вебмастера. Повторите позже.';
