@@ -1,3 +1,4 @@
+import {mountSeo, applySeo, sitemap, mountWebmaster} from './seo.mjs';
 import {accountRequest, mountAccount} from './account.mjs';
 import {mountCollections, applyCollections} from './collections.mjs';
 
@@ -8,6 +9,7 @@ const services = [
 ];
 const paths = ['index.html', ...services.map(service => service[2])];
 const home = 'index.html';
+const seoNames = {[home]: 'Главная', ...Object.fromEntries(services.map(([, title, path]) => [path, title]))};
 const parser = new DOMParser();
 const $ = selector => document.querySelector(selector);
 const form = $('#editor');
@@ -106,7 +108,7 @@ function changePrice(doc, key, amount) {
 
 function rubles(value) { return Number(value).toLocaleString('ru-RU'); }
 
-function buildChanges(inputValues, editors) {
+function buildChanges(inputValues, editors, seoControls) {
   const docs = documents(snapshot.source);
   const changes = [];
   const modified = new Set();
@@ -146,11 +148,15 @@ function buildChanges(inputValues, editors) {
   }
   const formats = Array.from(docs[home].querySelectorAll('#brief select[name="format"] option'), option => option.value.trim().toLowerCase());
   if (new Set(formats).size !== formats.length) throw new Error('Названия услуг в форме заявки должны различаться.');
+  applySeo(docs, seoControls, seoNames, changes, modified);
   const collectionChanges = applyCollections(docs[home], editors, changes);
   if (collectionChanges.changed) modified.add(home);
   const files = Array.from(modified, path => ({
     path, mode: '100644', type: 'blob', content: '<!doctype html>\n' + docs[path].documentElement.outerHTML + '\n'
   }));
+  if (seoControls.some(item => ['canonical', 'robots'].includes(item.key) && item.value.value.trim() !== item.before)) {
+    files.push({path: 'sitemap.xml', content: sitemap(docs)});
+  }
   return {changes, files, uploads: collectionChanges.uploads};
 }
 
@@ -194,13 +200,14 @@ function render() {
     });
     $('#fields').append(section);
   });
+  const seoControls = mountSeo(docs, seoNames, $('#fields'));
   const editors = mountCollections(docs[home], $('#sections'), $('#fields'));
   form.onsubmit = event => {
     event.preventDefault();
     try {
       const values = inputs.map(item => ({...item, value: item.input.value.trim()}));
       if (values.some(item => !item.value)) throw new Error('Заполните все поля, которые меняете.');
-      pending = buildChanges(values, editors);
+      pending = buildChanges(values, editors, seoControls);
       $('#status').textContent = pending.changes.length ? '' : 'Изменений пока нет.';
       if (!pending.changes.length) return;
       $('#diff').replaceChildren(...pending.changes.map(({group, label, before, value}) => {
@@ -269,6 +276,7 @@ publishForm.onsubmit = async event => {
 const cmsViews = {
   overview: ['Обзор', 'Управляйте контентом, пользователями и настройками сайта'],
   pages: ['Страницы', 'Редактируйте тексты, услуги и контакты'],
+  seo: ['SEO', 'Настройки страниц и данные Яндекс Вебмастера'],
   'edit-projects': ['Кейсы', 'Управляйте проектами в портфолио'],
   'edit-reviews': ['Отзывы', 'Управляйте отзывами клиентов'],
   users: ['Пользователи', 'Управляйте пользователями и правами доступа'],
@@ -284,6 +292,7 @@ function updateView() {
   $('#cms-subtitle').textContent = cmsViews[view][1];
   $('#cms-overview').hidden = view !== 'overview';
   $('#account').hidden = !accountView;
+  $('#webmaster-panel').hidden = view !== 'seo' || activeUser?.role !== 'owner';
   form.hidden = accountView || view === 'overview' || !snapshot || !$('#fields').children.length;
   $('#sections').hidden = view !== 'pages';
   for (const link of document.querySelectorAll('.cms-nav a')) {
@@ -447,7 +456,10 @@ async function start() {
   $('.cms-nav [data-view="users"]').hidden = activeUser.role !== 'owner';
   await mountAccount(activeUser);
   updateView();
-  if (activeUser.role === 'owner') mountTraffic();
+  if (activeUser.role === 'owner') {
+    mountTraffic();
+    mountWebmaster();
+  }
   void loadRecentChanges();
   await load();
 }
