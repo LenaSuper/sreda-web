@@ -1,3 +1,5 @@
+import {webmaster} from './webmaster.mjs';
+
 const ttl = 8 * 60 * 60;
 const cookie = '__Host-sreda-admin';
 const encoder = new TextEncoder();
@@ -6,7 +8,7 @@ const files = new Set([
   'index.html', 'lending-pod-klyuch/index.html',
   'sait-kompanii/index.html', 'internet-magazin/index.html'
 ]);
-const assets = new Set(['/editor.html', '/admin.mjs', '/admin.css', '/collections.mjs', '/account.mjs']);
+const assets = new Set(['/editor.html', '/admin.mjs', '/admin.css', '/collections.mjs', '/account.mjs', '/seo.mjs']);
 const cmsIcons = new Set(["/cms/brand.svg","/cms/overview.svg","/cms/pages.svg","/cms/projects.svg","/cms/reviews.svg","/cms/users.svg","/cms/settings.svg"]);
 const names = /^(?!owner$)[a-z0-9][a-z0-9._-]{2,39}$/;
 const sha = /^[a-f0-9]{40}$/;
@@ -352,8 +354,8 @@ async function readContent(env) {
 async function publish(env, request) {
   const input = await body(request, 8*1024*1024);
   if (!input || !sha.test(input.head) || !Array.isArray(input.files) || input.files.length < 1 ||
-    input.files.length > files.size || new Set(input.files.map(x=>x?.path)).size !== input.files.length ||
-    !input.files.every(x=>x && files.has(x.path) && typeof x.content === 'string' && x.content.length < 800000) ||
+    input.files.length > files.size + 1 || new Set(input.files.map(x=>x?.path)).size !== input.files.length ||
+    !input.files.every(x=>x && (files.has(x.path) || x.path === 'sitemap.xml') && typeof x.content === 'string' && x.content.length < 800000) ||
     !Array.isArray(input.uploads) || input.uploads.length > 12 || !input.uploads.every(x=>x &&
       /^assets\/portfolio\/[a-f0-9-]{36}\.jpg$/.test(x.path) && typeof x.data === 'string' && x.data.length < 900000 &&
       /^data:image\/jpeg;base64,\/9j\/[A-Za-z0-9+/]+={0,2}$/.test(x.data))) return fail(400,'Проверьте размер и формат изменений. За раз можно загрузить до 12 изображений.');
@@ -397,6 +399,9 @@ export default {
       if (method === 'GET' && path === '/api/recent-changes') return await recentChanges(env);
       if (method === 'GET' && path === '/api/traffic') {
         return user.role === 'owner' ? await traffic(env, url.searchParams) : fail(403, 'Статистика доступна владельцу.');
+      }
+      if (method === 'GET' && path === '/api/webmaster') {
+        return user.role === 'owner' ? json(await webmaster(env, url.searchParams)) : fail(403, 'Статистика доступна владельцу.');
       }
       if (method === 'GET' && path === '/api/content') return await readContent(env);
       if (method === 'POST' && path === '/api/logout') {
