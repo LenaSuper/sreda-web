@@ -18,8 +18,12 @@ async function request(path, token) {
   const result = await response.json().catch(() => null);
   if (!response.ok) {
     const error = new Error('Вебмастер временно недоступен.');
-    if (response.status === 401 || response.status === 403 || result?.error_code === 'HOST_NOT_VERIFIED') {
-      error.message = 'Проверьте токен и права на HTTPS-сайт в Яндекс Вебмастере.';
+    if (response.status === 401 || result?.error_code === 'INVALID_OAUTH_TOKEN') {
+      error.message = 'Яндекс отклонил OAuth-токен (401). Сохраните действующий токен приложения Вебмастера.';
+    } else if (result?.error_code === 'HOST_NOT_VERIFIED') {
+      error.message = 'Для аккаунта токена не подтверждены права на https://sreda-web.ru/.';
+    } else if (response.status === 403) {
+      error.message = 'Яндекс отказал в доступе (403). Проверьте разрешения OAuth-приложения и права аккаунта.';
     } else if (['HOST_NOT_INDEXED', 'HOST_NOT_LOADED'].includes(result?.error_code)) {
       error.message = 'Яндекс Вебмастер ещё не предоставил данные по сайту.';
     } else if (response.status === 429) {
@@ -48,7 +52,7 @@ export async function webmaster(env, params) {
   try {
     const {user_id: id} = await request('/user', token);
     if (!Number.isSafeInteger(id) || id < 1) throw new Error('Не удалось определить аккаунт Яндекс Вебмастера.');
-    const base = '/user/' + id + '/hosts/' + encodeURIComponent(host);
+    const base = '/user/' + id + '/hosts/' + host;
     const query = new URLSearchParams({date_from: from + 'T00:00:00+03:00', date_to: to + 'T23:59:59+03:00'});
     for (const indicator of indicators) query.append('query_indicator', indicator);
     const [summary, history] = await Promise.allSettled([
