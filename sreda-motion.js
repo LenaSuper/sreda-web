@@ -30,8 +30,8 @@ function drawSreda(g,time,px=0,py=0){
   const clear=()=>{g.shadowColor='transparent';g.shadowBlur=g.shadowOffsetY=g.shadowOffsetX=0};
   const metal=linear(0,-300,0,310,'#353432',[.015,'#9b9997'],[.04,'#fffef9'],[.06,'#393939'],[.105,'#111'],[.19,'#777675'],[.26,'#d7d4d1'],[.47,'#777573'],[.6,'#282826'],[.84,'#636360'],[.91,'#24221c'],[.945,'#ede7d8'],[.965,'#8e8d8a'],[.985,'#161515'],'#aaa9a1');
   const press=bump(3.43,3.57,3.82),success=step(3.56,3.94)-step(6.6,7.14);
-  const turn=cos(phase+.25), tilt=-.16-.082*turn+.032*px+.018*press;
-  const cx=344+14*sin(phase-.9)+px*9,cy=370+10*cos(phase+.2)+py*7+6*press;
+  const turn=cos(phase+.25), tilt=mobileHero.matches ? 0 : -.16-.082*turn+.032*px+.018*press;
+  const cx=mobileHero.matches ? 360 : 344+14*sin(phase-.9)+px*9,cy=370+10*cos(phase+.2)+py*7+6*press;
   const pitch=.057+.036*sin(phase+.4)+.023*py, yaw=.36+.178*turn+.075*px;
   const sx=cos(yaw)*(1-.016*press),sy=cos(pitch)*(1-.016*press);
   const screenPoint=(x,y)=>[cx+x*sx*cos(tilt)-y*sy*sin(tilt),cy+x*sx*sin(tilt)+y*sy*cos(tilt)];
@@ -171,6 +171,7 @@ const scene=document.querySelector('.hero .scene');
 if(!scene||scene.querySelector('[data-sreda-motion]'))return;
 const canvas=document.createElement('canvas'),ctx=canvas.getContext('2d');
 if(!ctx||!ctx.roundRect)return;
+const mobileHero=matchMedia('(max-width:740px)');
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
 let paused=reduced.matches,visible=true,frame=0,last=null,elapsed=paused?2.88:0,
     x=0,y=0,targetX=0,targetY=0;
