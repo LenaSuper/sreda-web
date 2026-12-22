@@ -26,7 +26,7 @@
     header, footer { padding-block: 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; flex-wrap: wrap }
     header { border-bottom: 1px solid #d5d2c7 }
     .brand { display: inline-flex; gap: 7px; align-items: center; font-weight: 850; letter-spacing: .12em; text-decoration: none }
-    .brand::before { content: ''; width: 10px; height: 10px; background: var(--yellow); border-radius: 50%; border: 1px solid var(--ink) }
+    
     main.wrap { flex: 1; display: grid; align-content: center; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: clamp(24px, 6vw, 88px); padding-block: clamp(48px, 9vh, 105px) }
     .code {
       display: flex;
@@ -63,7 +63,7 @@
 </head>
 <body>
   <header class="wrap">
-    <a class="brand" href="/" aria-label="СРЕДА — главная">СРЕДА</a>
+    <a class="brand" href="/" aria-label="СРЕДА — главная"><img src="/sreda-mark.png" width="32" height="32" alt="" style="display:inline-block;width:1.12em;height:1.12em;vertical-align:-.2em;margin-right:.28em">СРЕДА</a>
     <a href="/#brief">Обсудить проект</a>
   </header>
   <main class="wrap">
