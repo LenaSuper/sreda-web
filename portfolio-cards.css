@@ -4,3 +4,21 @@
 .content-card h3 { margin:0 0 8px; font-size:clamp(18px,2.4vw,25px) }
 .content-card :is(p,blockquote) { margin:0 0 10px; white-space:pre-line }
 .content-card a { text-decoration:underline; text-underline-offset:3px }
+
+@media (max-width:740px) {
+  #portfolio .mosaic {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:none;
+    grid-auto-rows:auto;
+    gap:12px;
+  }
+  #portfolio .mosaic .swatch { display:none }
+  #portfolio .mosaic .case {
+    grid-area:auto;
+    aspect-ratio:16/10;
+    width:100%;
+    min-height:0;
+  }
+  #portfolio .mosaic .case img { position:absolute; inset:0 }
+  #portfolio .mosaic .case h3 { margin:0; left:10px; bottom:10px; font-size:14px }
+}
