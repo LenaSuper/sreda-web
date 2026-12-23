@@ -1,0 +1,246 @@
+/* Стили страницы лендинга. Общие компоненты шапки и футера остаются в sreda.css. */
+.landing{--radius:30px}
+.landing a,.landing button,.landing summary{-webkit-tap-highlight-color:transparent}
+.landing .back{display:inline-flex;align-items:center;gap:12px;border:1px solid var(--yellow);border-radius:100px;padding:8px 16px;font-size:13px;margin:24px 0 0}
+.landing .back:hover{background:#fff5cb}
+.landing .landing-hero{display:grid;grid-template-columns:1.04fr .96fr;align-items:center;gap:15px;min-height:370px;padding:30px 0 22px}
+.landing .intro{min-width:0}
+.landing h1{margin:0 0 18px;font-size:clamp(34px,4.2vw,62px);font-weight:700;letter-spacing:-.055em;line-height:1.02}
+.landing h1 .display{display:table;font-family:'Nauryz Redkeds',Montserrat,sans-serif;font-style:normal;font-weight:400;font-size:clamp(56px,6.65vw,97px);letter-spacing:-.035em;line-height:1.02;margin-bottom:14px;position:relative}
+.landing h1 .display::after{content:"";position:absolute;left:20%;right:0;bottom:-6px;height:7px;background:var(--yellow);border-radius:40px}
+.landing .intro p{font-size:clamp(15px,1.3vw,19px);max-width:620px;line-height:1.45;margin:22px 0 16px}
+.landing .pills{display:flex;flex-wrap:wrap;gap:10px;max-width:650px}
+.landing .pill{display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:7px 15px;border:1px solid #deddd9;border-radius:100px;font-size:13px;line-height:1.2}
+.landing .pill.accent{background:var(--yellow);border-color:var(--yellow)}
+.landing .duck-visual{margin:-20px -4% -22px -1%;padding:0;background:transparent;display:flex;align-items:center;min-width:0}
+.landing .duck-visual img{width:100%;height:auto;display:block}
+.landing .facts{display:grid;grid-template-columns:1.34fr 1fr auto;align-items:center;gap:24px;padding:22px 0 0}
+.landing .fact{display:flex;align-items:center;gap:17px;font-size:clamp(20px,2.1vw,30px);font-weight:600;white-space:nowrap;line-height:1.05}
+.landing .fact strong{font-size:clamp(38px,4.4vw,65px);font-weight:700;letter-spacing:-.065em}
+.landing .fact svg{color:var(--yellow);width:clamp(43px,5vw,63px);height:auto;flex:none}
+.landing .round-link{display:flex;align-items:center;justify-content:space-between;gap:17px;border:1px solid #e6e5e1;border-radius:100px;padding:0 19px 0 0;min-height:48px;font-size:14px;text-decoration:none}
+.landing .round-link .arrow{display:grid;place-items:center;flex:none;width:47px;aspect-ratio:1;border-radius:50%;background:var(--yellow);font-size:23px;font-weight:500;line-height:1}
+.landing .round-link.dark .arrow{background:var(--ink);color:#fff}
+.landing .round-link:hover{border-color:var(--yellow);background:#fffaf0}
+.landing .comparison{display:grid;grid-template-columns:1fr 1.03fr .92fr;gap:22px;margin:64px 0 0}
+.landing .trait{background:var(--paper);border-radius:var(--radius);padding:27px 30px}
+.landing .trait h3{display:inline-flex;align-items:center;min-height:35px;font-size:16px;font-weight:700;letter-spacing:-.035em;padding:8px 17px;border-radius:100px;background:#fff;margin-bottom:24px}
+.landing .trait:first-child h3{background:var(--yellow)}
+.landing .trait ul{list-style:none;padding:0;margin:0;display:grid;gap:9px}
+.landing .trait li{display:flex;gap:12px;align-items:flex-start;font-size:clamp(12px,1vw,15px);line-height:1.4}
+.landing .trait li i{font-style:normal;border:1px solid currentColor;width:14px;height:14px;border-radius:50%;display:grid;place-items:center;font-size:10px;flex:none;margin-top:3px}
+.landing .other-formats{display:grid;gap:22px;grid-template-rows:1fr 1fr}
+.landing .other-formats>div{background:var(--paper);border-radius:var(--radius);padding:26px;display:grid;align-content:center}
+.landing h2{font-weight:650;font-size:clamp(38px,4.6vw,65px);letter-spacing:-.075em;line-height:1.02}
+.landing h2 em{font-weight:500}
+.landing .included{display:grid;grid-template-columns:.94fr 1.3fr;gap:7%;align-items:center;padding:72px 0 12px}
+.landing .included-visual{min-width:0}
+.landing .included-visual h2{margin-left:5%}
+.landing .included-visual img{display:block;width:100%;height:auto;margin:15px auto 0}
+.landing .scope-list{list-style:none;padding:0;margin:0;display:grid;gap:16px}
+.landing .scope-list li{display:grid;grid-template-columns:44px 16px 1fr;align-items:baseline;gap:13px;font-size:clamp(17px,1.75vw,25px);letter-spacing:-.05em;line-height:1.25;font-weight:400}
+.landing .scope-list .num{font-variant-numeric:tabular-nums;font-weight:350}
+.landing .scope-list .slash{color:#777}
+.landing .works{padding:45px 0 0}
+.landing .works .controls{margin-bottom:20px}
+.landing .works .controls button{font-family:Montserrat,sans-serif}
+.landing .work-grid{display:grid;grid-template-columns:1fr 1.38fr 1fr;gap:24px;align-items:center;padding:10px 24px 24px}
+.landing .work-card{position:relative;overflow:hidden;border-radius:26px;aspect-ratio:1.65;display:grid;align-content:end;background:var(--paper);isolation:isolate;color:#fff;min-width:0}
+.landing .work-card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(11px) brightness(.66);transform:scale(1.13);z-index:-2}
+.landing .work-card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#1212121a 0%,#141414b0 100%);z-index:-1}
+.landing .work-card.active{box-shadow:0 0 0 1px #fff,0 0 36px #ffca0050;aspect-ratio:1.65}
+.landing .work-card .concept{position:absolute;top:15px;left:15px;background:#fff;color:var(--ink);font-size:11px;line-height:1.2;border-radius:100px;padding:6px 11px}
+.landing .work-card .work-info{padding:18px}
+.landing .work-card h3{font-size:clamp(18px,2.1vw,29px);font-weight:650;letter-spacing:-.045em;line-height:1.1;margin-bottom:6px}
+.landing .work-card p{font-size:clamp(11px,1.1vw,15px);line-height:1.3;color:#f5f4f0}
+.landing .landing-faq{padding-top:72px}
+.landing .landing-faq h2{margin-bottom:27px}
+.landing .landing-faq details{border:0;border-bottom:1px solid #e8e7e2;padding:18px 0}
+.landing .landing-faq summary{font-size:clamp(17px,1.7vw,24px);font-weight:450;letter-spacing:-.035em;display:flex;align-items:center;gap:26px;list-style:none}
+.landing .landing-faq summary::-webkit-details-marker{display:none}
+.landing .landing-faq summary::before{content:"";display:inline-block;width:0;height:0;border-top:8px solid transparent;border-bottom:8px solid transparent;border-left:15px solid var(--ink);transition:transform .2s;flex:none}
+.landing .landing-faq details[open] summary::before{transform:rotate(90deg)}
+.landing .landing-faq details p{margin-left:41px;max-width:850px;line-height:1.6}
+.landing .brief{margin-top:64px;margin-bottom:50px;align-items:center;padding:clamp(28px,5vw,65px);gap:10%;border-radius:var(--radius)}
+.landing .brief h2{color:#fff;font-size:clamp(40px,4.7vw,66px)}
+.landing .brief p{max-width:430px;margin:20px 0 0}
+.landing .brief form{min-width:0}
+.landing .brief input:not([type=checkbox]){background:#30302d;min-height:46px;color:white}
+.landing .brief label{margin-bottom:13px}
+.landing .brief .lead-consent{font-size:12px}
+.landing .brief .lead-consent span{line-height:1.5}
+.landing .brief .lead-consent a{text-decoration:underline;text-underline-offset:2px}
+.landing .brief .lead-consent p{margin:4px 0 10px 26px}
+.landing .brief button{display:block;margin:20px auto 0;font-weight:500;min-width:210px}
+.landing .brief [role=status]{font-size:13px;margin:10px 0 0}
+.landing .brief [role=status]:empty{display:none}
+@media(max-width:1050px){
+  .landing .comparison{grid-template-columns:1fr 1fr}
+  .landing .other-formats{grid-column:1/-1;grid-template-columns:1fr 1fr;grid-template-rows:auto}
+  .landing .other-formats>div{padding:19px}
+  .landing .facts{grid-template-columns:1fr 1fr;gap:20px}
+  .landing .facts .round-link{grid-column:1/-1;justify-self:start}
+}
+@media(max-width:740px){
+  .landing .back{margin-top:20px}
+  .landing .landing-hero{grid-template-columns:minmax(0,1fr);gap:8px;min-height:0;padding:27px 0 0}
+  .landing h1{font-size:clamp(34px,7vw,49px)}
+  .landing h1 .display{font-size:clamp(53px,11vw,74px)}
+  .landing h1 .display::after{height:5px}
+  .landing .intro p{font-size:15px;margin-top:17px}
+  .landing .pills{gap:7px}
+  .landing .pill{font-size:12px;padding:7px 11px;min-height:32px}
+  .landing .duck-visual{width:min(100%,480px);margin:-8px auto -5px}
+  .landing .facts{grid-template-columns:1fr 1fr;gap:16px 10px;padding-top:0}
+  .landing .fact{gap:8px;font-size:clamp(15px,3.8vw,22px);white-space:normal;align-items:center}
+  .landing .fact strong{font-size:clamp(29px,7.3vw,45px);white-space:nowrap}
+  .landing .fact svg{width:35px}
+  .landing .facts .round-link{justify-self:stretch}
+  .landing .round-link{font-size:13px;min-height:44px}
+  .landing .round-link .arrow{width:43px}
+  .landing .comparison{grid-template-columns:minmax(0,1fr);gap:12px;margin:38px 0 0}
+  .landing .trait{padding:22px 24px;border-radius:24px}
+  .landing .trait h3{margin-bottom:18px}
+  .landing .trait li{font-size:14px}
+  .landing .other-formats{grid-template-columns:1fr;gap:12px;grid-row:auto}
+  .landing .other-formats>div{border-radius:24px;padding:18px 22px}
+  .landing .included{grid-template-columns:1fr;gap:20px;padding:48px 0 0}
+  .landing .included-visual h2{margin-left:0}
+  .landing .included-visual img{max-width:380px;margin:0 auto}
+  .landing .scope-list{gap:13px}
+  .landing .scope-list li{grid-template-columns:32px 13px 1fr;gap:10px;font-size:17px}
+  .landing .works{padding-top:48px}
+  .landing .work-grid{display:grid;grid-template-columns:1fr;gap:0;padding:6px 0}
+  .landing .work-card:not(.active){display:none}
+  .landing .work-card.active{border-radius:23px}
+  .landing .work-card h3{font-size:26px}
+  .landing .work-card p{font-size:13px}
+  .landing .landing-faq{padding-top:46px}
+  .landing .landing-faq h2{margin-bottom:19px}
+  .landing .landing-faq summary{gap:14px;font-size:17px;line-height:1.4}
+  .landing .landing-faq summary::before{border-left-width:12px;border-top-width:7px;border-bottom-width:7px}
+  .landing .landing-faq details p{margin-left:26px;font-size:14px}
+  .landing .brief{margin-top:40px;margin-bottom:38px;gap:20px}
+  .landing .brief .btn{width:100%}
+}
+@media(max-width:390px){.landing .fact svg{width:30px}.landing .facts{gap:16px 6px}.landing .fact{gap:5px;font-size:14px}.landing .fact strong{font-size:29px}}
+@media(max-width:370px){
+  .landing h1 .display{font-size:clamp(39px,12.5vw,47px)}
+  .landing h1{font-size:clamp(29px,8.5vw,34px)}
+  .landing .facts{grid-template-columns:1fr}
+  .landing .fact{font-size:19px;gap:12px}
+  .landing .fact strong{font-size:37px}
+  .landing .fact svg{width:40px}
+  .landing .brief{padding:24px}
+  .landing .brief .btn{min-width:0}
+}
+/* Сохраняет оригинальный футер, но позволяет длинным ссылкам переноситься на совсем узких дисплеях. */
+@media(max-width:370px){
+  footer{grid-template-columns:repeat(2,minmax(0,1fr))}
+  footer .footlinks{grid-template-columns:repeat(2,minmax(0,1fr));min-width:0}
+  footer .footlinks a,footer>div:first-child{min-width:0;overflow-wrap:anywhere}
+}
+
+/* Согласованная графика заголовка — оригинальный контур из макета. */
+.landing .sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.landing h1 .display{display:block;width:min(100%,clamp(285px,35vw,580px));margin:0 0 15px;line-height:0}
+.landing h1 .display svg{display:block;width:100%;height:auto}
+.landing h1 .display::after{display:none}
+
+/* Эффект наведения без сдвига соседних элементов. */
+.landing :is(.pill,.back,.round-link,.works .controls button,.brief .btn){transition:transform .28s var(--ease-out),background-color .28s var(--ease-out),border-color .28s var(--ease-out),color .28s var(--ease-out)}
+.landing .pill{position:relative}
+.landing .round-link{justify-content:flex-start;display:grid;grid-template-columns:47px minmax(0,1fr);gap:17px}
+.landing .round-link>span:last-child{text-align:left;min-width:0;line-height:1.28}
+.landing .other-formats .round-link{width:100%;height:100%;align-items:center}
+.landing .other-formats>div{align-content:stretch;min-width:0}
+.landing .brief .lead-consent{font-size:13px;line-height:1.5}
+.landing .brief .lead-consent label{align-items:flex-start}
+.landing .brief .lead-consent input{flex-shrink:0;margin-top:3px}
+.landing .brief .lead-consent a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+@media(hover:hover) and (pointer:fine){
+  .landing :is(.pill,.back,.round-link,.works .controls button,.brief .btn):hover{background-color:var(--yellow);border-color:var(--yellow);color:var(--ink);transform:scale(1.055)}
+  .landing .pill:hover{z-index:1}
+  .landing .round-link:hover .arrow{background:var(--ink);color:#fff}
+}
+.landing :is(.back,.round-link,.works .controls button,.brief .btn):focus-visible{background:var(--yellow);color:var(--ink);outline:2px solid var(--ink);outline-offset:3px}
+@media(max-width:740px){
+  .landing h1 .display{width:min(100%,clamp(270px,75vw,380px));margin-bottom:13px}
+  .landing .round-link{grid-template-columns:43px minmax(0,1fr);gap:13px}
+  .landing .other-formats .round-link{font-size:13px}
+  .landing .brief .lead-consent{font-size:12px}
+}
+@media(max-width:370px){
+  .landing h1 .display{width:min(100%,250px)}
+}
+@media(prefers-reduced-motion:reduce){
+  .landing :is(.pill,.back,.round-link,.works .controls button,.brief .btn){transition:none!important;transform:none!important}
+}
+
+/* Хлебные крошки вместо дублирующей кнопки «Назад». */
+.landing .breadcrumbs{display:block;width:100%;margin:25px 0 0;padding:0;white-space:normal;overflow:visible;font-size:13px;line-height:1.55}
+.landing .breadcrumbs ol{display:flex;flex-wrap:wrap;align-items:center;gap:7px;list-style:none;padding:0;margin:0}
+.landing .breadcrumbs li{display:flex;align-items:center;gap:7px;min-width:0;color:#686862}
+.landing .breadcrumbs li+li::before{content:"/";color:#b4b4ac;font-weight:400}
+.landing .breadcrumbs a{color:inherit;text-decoration:none;text-underline-offset:3px;transition:color .25s}
+.landing .breadcrumbs a:hover{color:var(--ink);text-decoration:underline;text-decoration-color:var(--yellow);text-decoration-thickness:2px}
+.landing .breadcrumbs [aria-current]{color:var(--ink);font-weight:550}
+
+/* Непрерывная прокрутка кейсов: активная карточка растёт прямо в движении. */
+.landing .works .controls button:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.landing .works .controls[hidden],.landing .work-grid[hidden],.landing .work-empty[hidden]{display:none}
+.landing .work-grid{position:relative;display:block;width:100%;padding:0;aspect-ratio:3.85;min-height:180px;overflow:hidden;isolation:isolate}
+.landing .work-card{
+  position:absolute;display:grid;align-content:end;top:50%;left:50%;width:37.5%;aspect-ratio:1.65;
+  --slot:0;--card-scale:.73;
+  transform:translate(calc(-50% + var(--slot) * 89%),-50%) scale(var(--card-scale));
+  opacity:0;pointer-events:none;z-index:0;border-radius:26px;
+  transition:transform .62s cubic-bezier(.22,.75,.2,1),opacity .62s cubic-bezier(.22,.75,.2,1),box-shadow .62s cubic-bezier(.22,.75,.2,1);
+  will-change:transform,opacity
+}
+.landing .work-card.neighbor{opacity:1;z-index:1}
+.landing .work-card.active{--card-scale:1;opacity:1;pointer-events:auto;z-index:2;box-shadow:0 0 0 1px #fff,0 0 30px #ffca003c}
+.landing .work-card .work-tags{display:flex;flex-wrap:wrap;align-items:center;gap:8px;position:absolute;top:16px;left:16px;right:16px;z-index:2}
+.landing .work-card .work-tag{display:inline-flex;align-items:center;padding:6px 12px;border-radius:100px;background:#fff;color:var(--ink);font-size:clamp(10px,.87vw,13px);line-height:1.2;font-weight:500;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.landing .work-card img{filter:none;transform:none}
+.landing .work-card:not(.placeholder)::after{background:linear-gradient(180deg,#12121210 30%,#141414bf 100%)}
+.landing .work-card.placeholder{background:#f3f3f3}
+.landing .work-card.placeholder::after{display:none}
+.landing .work-card .placeholder-icon{position:absolute;width:18%;max-width:75px;height:auto;left:50%;top:50%;transform:translate(-50%,-50%);color:#fff}
+.landing .work-card.placeholder .work-tags{pointer-events:none}
+.landing .work-empty{padding:24px;color:#686862}
+@media(max-width:740px){
+  .landing .breadcrumbs{margin-top:20px;font-size:12px}
+  .landing .work-grid{aspect-ratio:1.52;min-height:180px}
+  .landing .work-card,.landing .work-card:not(.active){display:grid;width:94%;--card-scale:.96;transform:translate(calc(-50% + var(--slot) * 108%),-50%) scale(var(--card-scale));border-radius:23px}
+  .landing .work-card.neighbor{opacity:0}
+  .landing .work-card.active{--card-scale:1;opacity:1}
+  .landing .work-card .work-tags{top:14px;left:14px;right:14px;gap:6px}
+  .landing .work-card .work-tag{font-size:12px;padding:6px 10px}
+}
+@media(prefers-reduced-motion:reduce){
+  .landing .work-card{transition:none!important}
+}
+.landing .work-card.placeholder .work-info,
+.landing .work-card.placeholder .work-info p{color:var(--ink)}
+
+/* Сервисные страницы: длинные фирменные заголовки и стоимость. */
+.landing.format-service .intro{min-width:0}
+.landing.format-service h1 .display{width:min(100%,clamp(280px,35vw,580px));margin-bottom:15px}
+.landing.format-service .duck-visual{margin:0 auto;width:100%;max-width:620px}
+.landing.format-service .facts{gap:20px}
+.landing.format-service .fact strong{font-size:clamp(35px,4vw,61px);white-space:nowrap}
+.landing.format-service .scope-content{min-width:0}
+.landing.format-service .scope-note{font-size:13px;color:#686862;line-height:1.55;margin:22px 0 0}
+@media(max-width:740px){
+ .landing.format-service h1 .display{width:min(100%,clamp(250px,82vw,410px))}
+ .landing.format-service .duck-visual{max-width:480px}
+ .landing.format-service .facts{gap:16px 10px}
+ .landing.format-service .fact strong{font-size:clamp(31px,6.6vw,43px)}
+}
+@media(max-width:540px){
+ .landing.format-service .facts{grid-template-columns:1fr}
+ .landing.format-service .fact{gap:12px;font-size:19px}
+ .landing.format-service .fact svg{width:39px}
+ .landing.format-service .fact strong{font-size:39px}
+}
